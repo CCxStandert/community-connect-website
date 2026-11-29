@@ -48,7 +48,7 @@ function cc_project_get( $id, $key ) {
 add_action( 'init', function () {
 	register_post_type( CC_PROJECT, array(
 		'labels'       => array(
-			'name' => 'Stories', 'singular_name' => 'Story', 'add_new_item' => 'Add story', 'edit_item' => 'Edit story',
+			'name' => 'Our Stories', 'singular_name' => 'Story', 'add_new_item' => 'Add story', 'edit_item' => 'Edit story',
 			'all_items' => 'All stories', 'menu_name' => 'Our Stories', 'view_item' => 'View story',
 		),
 		'public'       => true,
@@ -522,10 +522,10 @@ function cc_story_block( $p, $i ) {
 	return '<li class="cc-ride cc-ride--' . esc_attr( $color ) . ( $img ? ' has-img' : '' ) . '"><a class="cc-story" href="' . esc_url( get_permalink( $id ) ) . '">'
 		. ( $img ? '<span class="cc-story__img" aria-hidden="true"><img src="' . esc_url( $img ) . '" alt="" loading="lazy" decoding="async"' . ( $fs ? ' style="' . esc_attr( $fs ) . '"' : '' ) . '></span>' : '' )
 		. '<span class="cc-ride__n">' . sprintf( '%02d', $i ) . ' · ' . esc_html( cc_story_kind_label( $id ) ) . '</span>'
-		. '<b class="cc-ride__name">' . esc_html( get_the_title( $id ) ) . '</b>'
+		. '<b class="cc-ride__name">' . esc_html( $p->post_title ) . '</b>' // no "Protected:" prefix on the block
 		. ( $sub ? '<span class="cc-ride__when">' . esc_html( implode( ' · ', $sub ) ) . '</span>' : '' )
 		. ( $tags ? '<span class="cc-ride__tags">' . implode( '', array_map( function ( $t ) { return '<span>' . esc_html( $t ) . '</span>'; }, $tags ) ) . '</span>' : '' )
-		. '<span class="cc-story__txt">' . esc_html( wp_strip_all_tags( get_the_excerpt( $id ) ) ) . '</span>'
+		. '<span class="cc-story__txt">' . esc_html( wp_strip_all_tags( '' !== $p->post_excerpt ? $p->post_excerpt : ( $p->post_password ? '' : get_the_excerpt( $id ) ) ) ) . '</span>'
 		. '<span class="cc-ride__more"><u>' . ( $film ? 'Watch and read' : 'Read the story' ) . '</u> →</span>'
 		. '</a></li>';
 }
