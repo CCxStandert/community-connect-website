@@ -405,3 +405,163 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 }
 @media (prefers-reduced-motion: reduce) { .cc-srail { transition: none; } }
 @media print { .cc-srail, .cc-stape__snd { display: none; } }
+
+/* ---------- Build look: a repaint or build told like a story (Gravel Hearts Club) ----------
+   Our grid and type stay strict; the artist's drawings (.cc-hand) are the only thing allowed off it. */
+.cc-phero--build { min-height: min(92svh, 860px); display: flex; align-items: flex-end; color: #F4EEE4; background: #141217; overflow: hidden; }
+.cc-phero--build .cc-phero__pic { position: absolute; inset: 0; }
+.cc-phero--build .cc-phero__pic::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, rgba(20,18,23,.7), rgba(20,18,23,0) 55%); }
+.cc-phero--build .cc-phero__eye { font-family: var(--plex); font-weight: 500; letter-spacing: .08em; margin-bottom: 18px; }
+.cc-phero--build .cc-phero__title { margin: 0; max-width: 7.5em; font: 800 clamp(64px, 12vw, 176px)/.84 var(--sans); letter-spacing: -.06em; }
+.cc-phero--build .cc-phero__tag { margin: 14px 0 0; font: 400 clamp(30px, 4.2vw, 58px)/1 var(--garamond); color: #FFB1EC; }
+.cc-phero--build .cc-phero__over { padding-bottom: 48px; }
+@media (min-width: 980px) { .cc-phero--build .cc-phero__over { padding-bottom: 64px; } }
+.cc-pcred--build { background: #F4EEE4; color: #141217; border-bottom: 1.5px solid #141217; }
+.cc-pcred--build .cc-pcred__in { padding-block: 16px; }
+.cc-pcred--build dt { opacity: 1; color: #5B5560; font-family: var(--plex); }
+.cc-pcred--build dd { font-weight: 600; }
+
+/* Drawings may lean out, but the page never scrolls sideways; flow gaps inside the custom groups are ours. */
+.cc-proj--build .cc-pbody { overflow-x: clip; }
+.cc-pbody :where(.cc-bikes, .cc-bike-card, .cc-steps, .cc-step, .cc-fmap, .cc-tee, .cc-thanks, .cc-dark, .cc-block) > * { margin-block-start: 0; }
+
+/* Chapter label above a heading: [01 · Worn in] */
+.cc-proj--build .cc-pbody > .cc-kicker { max-width: 1200px; margin: 88px auto 0; padding: 14px 16px 0; border-top: var(--hair); font: 500 12px/1.3 var(--plex); letter-spacing: .08em; text-transform: uppercase; }
+.cc-proj--build .cc-pbody > .cc-kicker + h2 { margin-top: 18px; padding-top: 0; border-top: 0; }
+.cc-proj--build .cc-pbody > .cc-dek { max-width: 880px; margin-top: 96px; font: 600 clamp(26px, 3vw, 40px)/1.14 var(--sans); letter-spacing: -.035em; }
+.cc-proj--build .cc-pbody > p.is-style-note { max-width: 640px; margin-top: -4px; text-align: right; font: 400 clamp(30px, 3vw, 40px)/1 'Reenie Beanie', cursive; color: #A56C12; transform: rotate(-3deg); }
+.cc-proj--build .cc-pbody > .wp-block-quote.is-style-voice { max-width: 760px; }
+
+/* Three photos in a row (cropped to the same portrait shape); a swipe row on phones. */
+.cc-proj--build .cc-pbody > .wp-block-gallery.cc-trip { max-width: 1280px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.cc-proj--build .cc-pbody .cc-trip > figure.wp-block-image:not(#x) { width: auto !important; margin: 0 !important; }
+.cc-proj--build .cc-pbody .cc-trip > figure.wp-block-image:not(#x) img { width: 100% !important; height: auto !important; aspect-ratio: 3 / 4; object-fit: cover; }
+.cc-proj--build .cc-pbody .cc-trip > figcaption { grid-column: 1 / -1; }
+/* Two photos: wide + tall */
+.cc-proj--build .cc-pbody > .wp-block-gallery.cc-pair { max-width: 1280px; display: grid; grid-template-columns: 2fr 1fr; gap: 6px; }
+.cc-proj--build .cc-pbody .cc-pair > figure.wp-block-image:not(#x) { width: auto !important; margin: 0 !important; }
+.cc-proj--build .cc-pbody .cc-pair > figure.wp-block-image:not(#x) img { width: 100% !important; height: min(560px, 44vw) !important; object-fit: cover; }
+@media (max-width: 759px) {
+	.cc-proj--build .cc-pbody > .wp-block-gallery.cc-trip { display: flex; flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x mandatory; padding-inline: 16px; }
+	.cc-proj--build .cc-pbody .cc-trip > figure.wp-block-image:not(#x) { flex: 0 0 66%; scroll-snap-align: start; }
+	.cc-proj--build .cc-pbody .cc-trip > figcaption { flex: 0 0 100%; display: none; }
+	.cc-proj--build .cc-pbody > .wp-block-gallery.cc-pair { grid-template-columns: 1fr; }
+	.cc-proj--build .cc-pbody .cc-pair > figure.wp-block-image:not(#x) img { height: auto !important; aspect-ratio: 4 / 5; }
+}
+
+/* Colour blocks between chapters: ochre / pink / sand, full width */
+.cc-pbody > .cc-block { position: relative; margin: 72px 0; padding: 88px 16px; display: flex; flex-direction: column; align-items: center; gap: 18px; box-sizing: border-box; }
+.cc-block--ochre { background: #A56C12; color: #F4EEE4; }
+.cc-block--pink { background: #FFB1EC; color: #141217; }
+.cc-block--sand { background: #D3C8B4; color: #141217; }
+.cc-pbody > .cc-block > .cc-block__line { align-self: flex-start; margin: 0; font: 400 clamp(30px, 3.4vw, 46px)/1 var(--garamond); color: #FFB1EC; }
+.cc-pbody > .cc-block > .wp-block-image { width: min(440px, 82%); margin: 0; }
+.cc-pbody > .cc-block > .wp-block-image figcaption { color: inherit !important; }
+.cc-pbody > .cc-block > .cc-block__mark { position: absolute; right: 16px; bottom: 22px; margin: 0; font: italic 800 26px/1 var(--sans); letter-spacing: -.04em; }
+@media (min-width: 980px) { .cc-pbody > .cc-block { padding: 110px 40px; } .cc-pbody > .cc-block > .cc-block__line { position: absolute; left: 40px; top: 40px; } .cc-pbody > .cc-block > .cc-block__mark { right: 40px; } }
+
+/* The artist's hand: decorative, tilted, crossing an edge. Never boxed, never captioned. */
+.cc-pbody .wp-block-image.cc-hand { position: relative; z-index: 3; pointer-events: none; margin: 0 auto; max-width: none; padding: 0; width: var(--w, 240px); transform: rotate(var(--rot, -8deg)); }
+.cc-pbody .wp-block-image.cc-hand img { width: 100%; height: auto; }
+.cc-pbody > .wp-block-image.cc-hand--hero { --w: clamp(150px, 20vw, 290px); margin: calc(var(--w) * -1.02) 3% -10px auto; }
+@media (max-width: 759px) { .cc-pbody > .wp-block-image.cc-hand--hero { --w: 120px; margin-top: -64px; margin-right: 8%; } }
+.cc-pbody .cc-block > .wp-block-image.cc-hand--solo { --w: min(520px, 78%); --rot: -3deg; }
+
+/* Frame map: the finished bike + where to find each drawing */
+.cc-pbody > .cc-fmap { max-width: 1280px; margin: 40px auto 96px; padding-inline: 16px; display: grid; gap: 32px; box-sizing: border-box; }
+.cc-fmap > .wp-block-image:not(.cc-hand) { margin: 0; }
+.cc-fmap > .wp-block-image.cc-hand { position: absolute; --w: clamp(110px, 13vw, 190px); --rot: 12deg; }
+.cc-fmap { position: relative; }
+.cc-fmap > .cc-fmap__h { margin: 0; padding-bottom: 14px; border-bottom: var(--hair); font: 500 12px/1 var(--plex); letter-spacing: .08em; text-transform: uppercase; }
+.cc-fmap > .wp-block-list { margin: 0; padding: 0; list-style: none; }
+.cc-fmap > .wp-block-list li { display: flex; justify-content: space-between; gap: 12px; padding: 13px 0; border-bottom: var(--hair); font: 400 19px/1.3 var(--garamond); }
+.cc-fmap > .wp-block-list li em { font: 500 11px/1.8 var(--plex); font-style: normal; letter-spacing: .06em; text-transform: uppercase; text-align: right; }
+@media (max-width: 979px) { .cc-fmap > .wp-block-image.cc-hand { right: 8px; top: -50px; } }
+@media (min-width: 980px) {
+	.cc-pbody > .cc-fmap { grid-template-columns: 7fr 1fr 4fr; padding-inline: 40px; align-items: start; }
+	.cc-fmap > .wp-block-image:not(.cc-hand) { grid-column: 1; grid-row: 1 / span 2; }
+	.cc-fmap > .cc-fmap__h, .cc-fmap > .wp-block-list { grid-column: 3; }
+	.cc-fmap > .wp-block-image.cc-hand { left: calc(56% - 130px); top: -80px; }
+}
+
+/* Steps: strip, spray, scribble, finish, build */
+.cc-pbody > .cc-steps { position: relative; max-width: 1200px; margin: 28px auto 72px; padding-inline: 16px; box-sizing: content-box; }
+.cc-steps > .cc-step:first-child { border-top: var(--hair); }
+.cc-steps > .cc-step { display: grid; grid-template-columns: 52px 1fr; gap: 6px 14px; align-items: center; padding: 16px 0; border-bottom: var(--hair); }
+.cc-step > * { margin: 0; }
+.cc-step > .cc-step__n { grid-row: span 2; align-self: start; font: 800 clamp(36px, 4.4vw, 64px)/1 var(--sans); letter-spacing: -.06em; }
+.cc-step > h3 { font: 700 clamp(18px, 1.8vw, 24px)/1.1 var(--sans); letter-spacing: -.02em; }
+.cc-step > p:not(.cc-step__n) { font: 400 17px/1.45 var(--garamond); }
+.cc-step > .wp-block-image { display: none; }
+.cc-steps > .wp-block-image.cc-hand { position: absolute; right: 2px; top: -70px; --w: auto; --rot: 5deg; }
+.cc-steps > .wp-block-image.cc-hand img { height: clamp(130px, 40vw, 620px); width: auto; }
+@media (min-width: 980px) {
+	.cc-pbody > .cc-steps { padding-inline: 40px; }
+	.cc-steps > .cc-step { grid-template-columns: 110px 180px minmax(0, 1fr) 220px; gap: 24px; padding: 18px 0; width: 88%; }
+	.cc-step > .cc-step__n { grid-row: auto; align-self: center; }
+	.cc-step > p:not(.cc-step__n) { font-size: 20px; }
+	.cc-step > .wp-block-image { display: block; }
+	.cc-step > .wp-block-image img { width: 100%; height: 130px; object-fit: cover; }
+	.cc-steps > .wp-block-image.cc-hand { right: 30px; top: -10px; }
+}
+
+/* Dark full-width photo with the chapter title over it */
+.cc-pbody > .cc-dark { position: relative; margin: 72px 0 0; color: #F4EEE4; background: #141217; }
+.cc-dark > .wp-block-image { margin: 0; }
+.cc-dark > .wp-block-image img { width: 100%; height: min(720px, 120vw); object-fit: cover; display: block; }
+.cc-dark > h2 { position: absolute; left: 16px; right: 16px; bottom: 32px; max-width: 900px; margin: 0; font: 800 clamp(48px, 8vw, 112px)/.9 var(--sans); letter-spacing: -.055em; color: inherit; border: 0; padding: 0; }
+@media (min-width: 980px) { .cc-dark > h2 { left: 40px; bottom: 56px; } }
+.cc-proj--build .cc-pbody > .cc-dark + p { margin-top: 72px; }
+
+/* Bike cards and the tee */
+.cc-pbody > .cc-bikes { max-width: 1280px; margin: 28px auto 40px; padding-inline: 16px; display: grid; gap: 20px; box-sizing: border-box; }
+@media (min-width: 760px) { .cc-pbody > .cc-bikes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 980px) { .cc-pbody > .cc-bikes { padding-inline: 40px; } }
+.cc-bike-card { border: var(--hair); display: flex; flex-direction: column; }
+.cc-bike-card > * { margin: 0; }
+.cc-bike-card > .wp-block-image img { width: 100%; height: clamp(220px, 26vw, 380px); object-fit: cover; display: block; border-bottom: var(--hair); }
+.cc-bike-card > p { padding: 18px 20px 0; font: 500 12px/1.3 var(--plex); letter-spacing: .08em; text-transform: uppercase; }
+.cc-bike-card > h3 { padding: 8px 20px 0; font: 800 clamp(28px, 3vw, 40px)/1 var(--sans); letter-spacing: -.045em; }
+.cc-bike-card > .wp-block-buttons { padding: 16px 20px 20px; }
+.cc-proj--build .cc-pbody .wp-block-button .wp-block-button__link { background: #FFB1EC; color: #141217; border: var(--hair); border-radius: 0; padding: 14px 20px; font: 600 16px/1 var(--sans); }
+.cc-proj--build .cc-pbody .wp-block-button .wp-block-button__link:hover { background: #141217; color: #FFB1EC; }
+.cc-pbody > .cc-tee { display: grid; gap: 22px; align-items: center; margin-bottom: 0; }
+.cc-tee > * { margin: 0; }
+.cc-tee > .cc-kicker { padding-top: 14px; border-top: var(--hair); font: 500 12px/1.3 var(--plex); letter-spacing: .08em; text-transform: uppercase; }
+.cc-tee > h2 { font: 800 clamp(44px, 5vw, 72px)/.92 var(--sans); letter-spacing: -.05em; }
+.cc-tee > p { font: 400 19px/1.55 var(--garamond); max-width: 44ch; }
+.cc-tee > .cc-tee__price { font: 500 12px/1.4 var(--plex); letter-spacing: .06em; text-transform: uppercase; }
+.cc-pbody .cc-tee > .wp-block-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.cc-pbody .cc-tee > .wp-block-gallery figure.wp-block-image:not(#x) { width: auto !important; margin: 0 !important; }
+.cc-tee > .wp-block-gallery img { mix-blend-mode: multiply; }
+.cc-pbody > .cc-block.cc-tee { align-items: stretch; }
+@media (min-width: 980px) {
+	.cc-pbody > .cc-block.cc-tee { grid-template-columns: 4fr 8fr; column-gap: 40px; padding-inline: max(40px, calc((100vw - 1280px) / 2)); }
+	.cc-tee > :not(.wp-block-gallery) { grid-column: 1; }
+	.cc-pbody .cc-tee > .wp-block-gallery { grid-column: 2; grid-row: 1 / span 6; }
+}
+
+/* Thank-you list */
+.cc-pbody > .cc-thanks { position: relative; max-width: 1200px; margin: 72px auto 40px; padding: 0 16px; box-sizing: content-box; }
+.cc-thanks > .cc-kicker { margin: 0; padding-bottom: 14px; border-bottom: var(--hair); font: 500 12px/1.3 var(--plex); letter-spacing: .08em; text-transform: uppercase; }
+.cc-thanks > .wp-block-list { margin: 0; padding: 0; list-style: none; max-width: 760px; }
+.cc-thanks > .wp-block-list li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: var(--hair); font: 400 20px/1.35 var(--garamond); }
+.cc-thanks > .wp-block-list li em { font: 500 11px/2 var(--plex); font-style: normal; letter-spacing: .06em; text-transform: uppercase; }
+.cc-thanks > .wp-block-image.cc-hand { position: absolute; right: 6%; top: -70px; --w: clamp(140px, 20vw, 300px); --rot: -12deg; }
+@media (min-width: 980px) { .cc-pbody > .cc-thanks { padding-inline: 40px; } }
+
+/* Up close: detail photos of the finished bike, each named by its part */
+.cc-proj--build .cc-pbody > .wp-block-gallery.cc-detail { max-width: 1280px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 8px; }
+.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x) { width: auto !important; margin: 0 !important; display: flex; flex-direction: column; align-items: stretch; }
+.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x) img { width: 100% !important; height: auto !important; aspect-ratio: 4 / 5; object-fit: cover; flex: none; }
+.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x) figcaption { display: block; position: static; margin-top: 10px; padding: 0; background: none; color: #141217; font: 500 11px/1.45 var(--plex); letter-spacing: .06em; text-transform: uppercase; text-align: left; max-height: none; overflow: visible; }
+.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x) figcaption::before { display: none; }
+.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x):is(:nth-child(1), :nth-child(6)) { grid-column: 1 / -1; }
+.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x):is(:nth-child(1), :nth-child(6)) img { aspect-ratio: 3 / 2; }
+@media (min-width: 980px) {
+	.cc-proj--build .cc-pbody > .wp-block-gallery.cc-detail { grid-template-columns: repeat(12, minmax(0, 1fr)); padding-inline: 40px; }
+	.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x) { grid-column: span 4; }
+	.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x):is(:nth-child(1), :nth-child(6)) { grid-column: span 8; }
+	.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x):is(:nth-child(1), :nth-child(6)) img { aspect-ratio: auto; height: 100% !important; min-height: 0; }
+	.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x):is(:nth-child(1), :nth-child(2), :nth-child(6), :nth-child(7)) img { height: min(52vw, 620px) !important; aspect-ratio: auto; }
+}

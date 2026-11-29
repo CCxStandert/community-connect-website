@@ -32,9 +32,10 @@ function cc_project_fields() {
 		'film_title' => array( 'Film heading', 'text', 'Default: "The film"' ),
 		'hero_video' => array( 'Cover video (.mp4)', 'url', 'Optional short silent loop that plays behind the title instead of the cover photo.' ),
 		'hero_url'   => array( 'Cover photo URL', 'url', 'Only if no featured image is set.' ),
+		'tagline'    => array( 'Cover line', 'text', 'Build look only: the pink serif line under the title, e.g. ": cute and dirty"' ),
 		'link'       => array( 'Link', 'url', 'e.g. the event page' ),
 		'link_label' => array( 'Link text', 'text', 'e.g. "Enter Road to Desolation"' ),
-		'look'       => array( 'Look', 'select', array( 'cc' => 'Community Connect (colour, serif title)', 'standert' => 'Standert (white, black, long read)', 'story' => 'Story (magazine: day openers from GPX, route map, phone tapes)' ) ),
+		'look'       => array( 'Look', 'select', array( 'cc' => 'Community Connect (colour, serif title)', 'standert' => 'Standert (white, black, long read)', 'story' => 'Story (magazine: day openers from GPX, route map, phone tapes)', 'build' => 'Build (repaint or build: cover photo, colour blocks, hand drawings)' ) ),
 		'color'      => array( 'Card colour', 'select', array( 'pink' => 'Hearts pink', 'ochre' => 'Karoo ochre', 'ink' => 'Ink', 'sand' => 'Sand', 'cream' => 'Cream' ) ),
 	);
 }
@@ -298,6 +299,11 @@ add_shortcode( 'cc_project_hero', function () {
 		: ( $cover ? '<img class="cc-phero__media" src="' . esc_url( $cover ) . '" alt="" fetchpriority="high"' . ( $fs ? ' style="' . esc_attr( $fs ) . '"' : '' ) . '>' : '' );
 	$intro = has_excerpt( $id ) ? '<p class="cc-phero__intro">' . esc_html( get_the_excerpt( $id ) ) . '</p>' : '';
 	$out   = '<header class="cc-phero cc-phero--' . esc_attr( $look ) . '">';
+	if ( 'build' === $look ) {
+		$tag  = cc_project_get( $id, 'tagline' );
+		$out .= '<div class="cc-phero__pic">' . $media . '</div><div class="cc-phero__over max"><p class="cc-phero__eye">[' . esc_html( cc_project_eyebrow( $id ) ) . ']</p><h1 class="cc-phero__title">' . esc_html( get_the_title( $id ) ) . '</h1>' . ( $tag ? '<p class="cc-phero__tag">' . esc_html( $tag ) . '</p>' : '' ) . '</div></header>' . cc_project_credits( $id );
+		return $out;
+	}
 	if ( 'standert' === $look || 'story' === $look ) {
 		$out .= '<div class="cc-phero__top max"><p class="cc-phero__eye">' . esc_html( cc_project_eyebrow( $id ) ) . '</p><h1 class="cc-phero__title">' . esc_html( get_the_title( $id ) ) . '</h1>' . $intro . '</div>' . cc_project_credits( $id ) . '<div class="cc-phero__pic">' . $media . '</div>';
 	} else {
@@ -371,6 +377,9 @@ add_filter( 'body_class', function ( $c ) {
 	if ( is_singular( CC_PROJECT ) ) {
 		$c[] = 'cc-proj';
 		$c[] = 'cc-proj--' . ( cc_project_get( get_queried_object_id(), 'look' ) ?: 'cc' );
+		if ( 'build' === cc_project_get( get_queried_object_id(), 'look' ) ) {
+			$c[] = 'cc-proj--story'; // a build page reads like a story: same paper, type and hairlines
+		}
 	}
 	if ( is_post_type_archive( CC_PROJECT ) ) {
 		$c[] = 'cc-projects-page';
