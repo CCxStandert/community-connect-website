@@ -663,7 +663,7 @@ add_action( 'init', function () {
 /* ---------- Rail + tapes + route hover (only on story pages) ---------- */
 
 add_action( 'wp_footer', function () {
-	if ( ! is_singular( CC_PROJECT ) || 'story' !== cc_project_get( get_queried_object_id(), 'look' ) ) {
+	if ( ! is_singular( CC_PROJECT ) || ! in_array( cc_project_get( get_queried_object_id(), 'look' ), array( 'story', 'build' ), true ) ) {
 		return;
 	}
 	$days = cc_story_days( get_queried_object_id() );

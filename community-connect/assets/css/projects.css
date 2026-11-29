@@ -661,3 +661,8 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 .cc-handsvg svg { display: block; width: min(520px, 76vw); height: auto; transform: rotate(-3deg); }
 .cc-block--pink.cc-block--draw { padding-block: 96px; }
 @media (min-width: 980px) { .cc-block--pink.cc-block--draw { padding-block: 120px; } }
+
+/* Build look: the film is the centre piece, right under the cover */
+.cc-pfilm--build { background: #141217; padding: 40px 0 48px; }
+.cc-pfilm--build .cc-pfilm__eye { font-family: var(--plex); opacity: 1; color: #FFB1EC; }
+@media (min-width: 980px) { .cc-pfilm--build { padding: 72px 0 80px; } }
