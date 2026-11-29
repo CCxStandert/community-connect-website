@@ -24,7 +24,7 @@ require_once __DIR__ . '/story.php';
 function cc_project_fields() {
 	return array(
 		'num'        => array( 'Number', 'text', 'Shown as "Project 08". Leave empty for none.' ),
-		'kind'       => array( 'Kind', 'select', array( 'Film' => 'Film', 'Race' => 'Race', 'Field project' => 'Field project', 'Repaint' => 'Repaint / collab', 'Launch' => 'Launch film', 'Story' => 'Our story (always first on Our Stories)' ) ),
+		'kind'       => array( 'Kind', 'select', array( 'Film' => 'Film', 'Race' => 'Race', 'Journey' => 'Journey', 'Repaint' => 'Repaint / collab', 'Launch' => 'Launch film', 'Story' => 'Our story (always first on Our Stories)' ) ),
 		'years'      => array( 'Year(s)', 'text', 'e.g. 2025 or 2023–2026' ),
 		'with'       => array( 'With', 'text', 'Partner or client, e.g. Standert, Tailfin, Koos' ),
 		'credits'    => array( 'Credits', 'textarea', 'One per line, "Label: Name", e.g. "Photos: Julian Robinet". Shown in the strip under the title.' ),
@@ -561,3 +561,13 @@ add_action( 'template_redirect', function () {
 		exit;
 	}
 }, 1 );
+
+/* "Field project" is now called "Journey": move any stories still saved with the old kind, once. */
+add_action( 'init', function () {
+	if ( get_option( 'cc_kind_journey' ) ) {
+		return;
+	}
+	global $wpdb;
+	$wpdb->update( $wpdb->postmeta, array( 'meta_value' => 'Journey' ), array( 'meta_key' => '_cc_p_kind', 'meta_value' => 'Field project' ) );
+	update_option( 'cc_kind_journey', 1 );
+}, 100 );
