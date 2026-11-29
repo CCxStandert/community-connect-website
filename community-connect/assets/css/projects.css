@@ -654,3 +654,10 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 .cc-pbody .cc-tee > .wp-block-gallery { align-items: center; }
 .cc-pbody .cc-tee > .wp-block-gallery figure.wp-block-image:not(#x) { display: block; }
 .cc-pbody .cc-tee > .wp-block-gallery figure.wp-block-image:not(#x) img { width: 100% !important; height: auto !important; aspect-ratio: 1 / 1; object-fit: contain !important; flex: none; }
+
+/* Inline hand drawing on a colour block (Eat my Dust on pink) */
+.cc-pbody > .cc-block > .wp-block-shortcode, .cc-pbody > .cc-block > .cc-handsvg { margin: 0; width: 100%; display: flex; justify-content: center; }
+.cc-handsvg { color: #141217; }
+.cc-handsvg svg { display: block; width: min(520px, 76vw); height: auto; transform: rotate(-3deg); }
+.cc-block--pink.cc-block--draw { padding-block: 96px; }
+@media (min-width: 980px) { .cc-block--pink.cc-block--draw { padding-block: 120px; } }

@@ -811,3 +811,20 @@ function cc_story_media_rest( WP_REST_Request $r ) {
 	}
 	return new WP_Error( 'cc_step', 'step must be fetch, import or clean', array( 'status' => 400 ) );
 }
+
+/* ---------- Hand drawings drawn inline (crisp at any size, coloured by CSS), e.g. [cc_hand name="eatmydust" label="Eat my Dust"] ---------- */
+add_shortcode( 'cc_hand', function ( $atts ) {
+	$a    = shortcode_atts( array( 'name' => '', 'label' => '' ), $atts );
+	$name = sanitize_key( $a['name'] );
+	$file = get_theme_file_path( 'assets/images/projects/ghc/hand-' . $name . '.svg' );
+	if ( ! $name || ! is_readable( $file ) ) {
+		return '';
+	}
+	$svg = (string) file_get_contents( $file );
+	$svg = preg_replace( '~^.*?(<svg\b)~s', '$1', $svg );                 // drop the XML header
+	$svg = preg_replace( '~\s(id|data-name)="[^"]*"~', '', $svg );        // no duplicate ids on the page
+	$svg = str_replace( array( 'fill="#121212"', 'fill="#fbcccc"' ), array( 'fill="currentColor"', 'fill="#FFB1EC"' ), $svg );
+	$aria = $a['label'] ? ' role="img" aria-label="' . esc_attr( $a['label'] ) . '"' : ' aria-hidden="true" focusable="false"';
+	$svg  = preg_replace( '~<svg\b~', '<svg' . $aria, $svg, 1 );
+	return '<div class="cc-handsvg cc-handsvg--' . esc_attr( $name ) . '">' . $svg . '</div>';
+} );
