@@ -512,8 +512,7 @@ function cc_story_kind_label( $id ) {
 
 function cc_story_block( $p, $i ) {
 	$id    = $p->ID;
-	$color = cc_project_get( $id, 'color' ) ?: 'cream';
-	$color = in_array( $color, array( 'pink', 'ochre', 'ink', 'sand', 'cream' ), true ) ? $color : 'cream';
+	$color = array( 'cream', 'pink', 'ink', 'sand' )[ ( $i - 1 ) % 4 ]; // alternating, like the rides blocks
 	$tags  = array_filter( array_map( 'trim', explode( ',', cc_project_get( $id, 'tags' ) ) ) );
 	$sub   = array_filter( array( cc_project_get( $id, 'years' ), cc_project_get( $id, 'with' ) ? 'with ' . cc_project_get( $id, 'with' ) : '' ) );
 	$img   = cc_project_cover( $id, 'large' );
@@ -532,13 +531,16 @@ function cc_story_block( $p, $i ) {
 
 add_shortcode( 'cc_stories', function () {
 	$items = cc_stories_sorted();
-	$out   = '<section class="cc-stories"><div class="cc-stories__intro max"><p class="cc-crumb">The collective&nbsp;&nbsp;/&nbsp;&nbsp;<span>Our Stories</span></p><h1 class="cc-stories__h1">Our Stories</h1><p class="cc-stories__lede">How one borrowed bike turned into a collective, and everything we got up to on the bikes since: races, films, repaints and long rides.</p></div>';
+	$hero  = get_theme_file_uri( 'assets/images/stories/desert.webp' );
+	$out   = '<div class="wp-block-group alignfull cc-cover cc-stories-hero" style="background-image:url(\'' . esc_url( $hero ) . '\');background-position:50% 58%;background-size:cover">'
+		. '<p class="is-style-pill-tag">The collective</p><h1 class="wp-block-heading cc-hero-title">Our Stories</h1><p class="cc-l2">One borrowed bike. A lot of stories since.</p><p class="is-style-hand-note">rider to rider x</p></div>'
+		. '<div class="wp-block-group alignfull cc-welcome"><p class="cc-crumb">The collective&nbsp;&nbsp;/&nbsp;&nbsp;<span>Our Stories</span></p><p class="cc-welcome-text">How one borrowed bike turned into a collective, and everything we got up to on the bikes since: races, films, repaints and long rides. <a href="/#fleet">Borrow a bike</a></p></div>';
 	if ( $items ) {
 		$i    = 0;
-		$rest = count( $items ) - ( 'Story' === cc_project_get( $items[0]->ID, 'kind' ) ? 1 : 0 );
-		$out .= '<ul class="cc-rides cc-stories__grid max' . ( $rest % 2 ? ' is-odd' : '' ) . '">' . implode( '', array_map( function ( $p ) use ( &$i ) { return cc_story_block( $p, ++$i ); }, $items ) ) . '</ul>';
+		$out .= '<div class="wp-block-group alignfull sect cc-rides-sect cc-stories"><div class="wp-block-group in max"><h2 class="wp-block-heading h">Stories from the collective</h2><p class="sub">Where it started, then the races, films, repaints and rides that followed.</p></div>'
+			. '<ul class="cc-rides cc-stories__grid max' . ( count( $items ) % 2 ? ' is-odd' : '' ) . '">' . implode( '', array_map( function ( $p ) use ( &$i ) { return cc_story_block( $p, ++$i ); }, $items ) ) . '</ul></div>';
 	}
-	return $out . '</section>';
+	return $out;
 } );
 
 /* Old addresses: /our-story/ is now the first story, /projects/… moved to /our-stories/…. */
