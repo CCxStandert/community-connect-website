@@ -649,3 +649,8 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 .cc-pbody > .wp-block-buttons.cc-links .wp-block-button:last-child .wp-block-button__link { background: #141217; color: #F4EEE4; }
 .cc-proj--build .cc-pbody > p.cc-credit { font: 500 11px/1.5 var(--plex); letter-spacing: .06em; text-transform: uppercase; color: #5B5560; margin-top: 40px; }
 @media (min-width: 980px) { .cc-proj--build .cc-pbody > .cc-kicker { padding-inline: 40px; } }
+
+/* Tee photos: show each shirt whole (the front is square, the back is landscape), never cropped */
+.cc-pbody .cc-tee > .wp-block-gallery { align-items: center; }
+.cc-pbody .cc-tee > .wp-block-gallery figure.wp-block-image:not(#x) { display: block; }
+.cc-pbody .cc-tee > .wp-block-gallery figure.wp-block-image:not(#x) img { width: 100% !important; height: auto !important; aspect-ratio: 1 / 1; object-fit: contain !important; flex: none; }
