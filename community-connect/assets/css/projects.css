@@ -565,3 +565,97 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 	.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x):is(:nth-child(1), :nth-child(6)) img { aspect-ratio: auto; height: 100% !important; min-height: 0; }
 	.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x):is(:nth-child(1), :nth-child(2), :nth-child(6), :nth-child(7)) img { height: min(52vw, 620px) !important; aspect-ratio: auto; }
 }
+
+/* ---------- Our Stories: the index (blocks like "How it happened"; the cover photo fades in behind on hover) ---------- */
+.cc-stories { padding-bottom: 56px; }
+.cc-stories__intro { padding: 22px 16px 18px; }
+.cc-stories__h1 { margin: 10px 0 8px; font: 800 clamp(44px, 9vw, 104px)/.95 var(--sans); letter-spacing: -.045em; }
+.cc-stories__lede { max-width: 52ch; margin: 0; font: 400 clamp(19px, 2.2vw, 24px)/1.3 var(--serif); }
+.cc-stories__grid { list-style: none; padding: 0; margin: 14px auto 0 !important; }
+.cc-stories__grid > .cc-ride { padding: 0; position: relative; overflow: hidden; }
+.cc-ride--ochre { background: #A56C12; color: #F4EEE4; }
+.cc-ride--ochre .cc-ride__n { color: #FFB1EC; }
+.cc-story { position: relative; display: flex; flex-direction: column; min-height: 100%; box-sizing: border-box; padding: 18px 16px 20px; color: inherit; text-decoration: none; }
+.cc-story > * { position: relative; z-index: 1; }
+.cc-story .cc-ride__n { display: block; font: 400 12px/1.3 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 18px; }
+.cc-story .cc-ride__name { display: block; font: 800 30px/1 'Inter Tight', sans-serif; letter-spacing: -.03em; text-transform: uppercase; margin: 0 0 8px; }
+.cc-story .cc-ride__when { display: block; font: 500 13px/1.35 'IBM Plex Mono', ui-monospace, monospace; letter-spacing: .02em; margin-bottom: 12px; }
+.cc-story .cc-ride__tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.cc-story__txt { display: block; max-width: 62ch; font-size: 15.5px; line-height: 1.45; margin-bottom: 18px; }
+.cc-story .cc-ride__more { display: block; margin-top: auto; font-weight: 700; font-size: 15px; }
+.cc-story .cc-ride__more u { text-underline-offset: 3px; }
+.cc-story__img { position: absolute !important; inset: 0; z-index: 0 !important; opacity: 0; transition: opacity .35s ease; background: #141217; }
+.cc-story__img img { width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(1.03); transition: transform .6s ease; }
+.cc-story__img::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(20,18,23,.55) 0%, rgba(20,18,23,.72) 55%, rgba(20,18,23,.86) 100%); }
+.cc-story:focus-visible { outline: 3px solid #FFB1EC; outline-offset: -6px; }
+@media (hover: hover) {
+	.cc-ride.has-img .cc-story:hover, .cc-ride.has-img .cc-story:focus-visible { color: #F4EEE4; }
+	.cc-story:hover .cc-story__img, .cc-story:focus-visible .cc-story__img { opacity: 1; }
+	.cc-story:hover .cc-story__img img { transform: scale(1); }
+	.cc-story:hover .cc-ride__n { color: #FFB1EC; }
+	.cc-ride--ink .cc-story:hover .cc-ride__tags span:first-child { color: #141217; }
+}
+/* Phones and tablets have no hover: the cover sits as a band at the top of each block instead. */
+@media (hover: none) {
+	.cc-story { padding-top: 0; }
+	.cc-story__img { position: relative !important; inset: auto; opacity: 1; margin: 0 -16px 16px; aspect-ratio: 16 / 9; }
+	.cc-story__img::after { display: none; }
+}
+@media (min-width: 760px) {
+	.cc-stories__grid > .cc-ride:first-child { grid-column: 1 / -1; border-right: 0; }
+	.cc-stories__grid > .cc-ride:nth-child(odd) { border-right: 0; }
+	.cc-stories__grid > .cc-ride:nth-child(even) { border-right: 1.5px solid var(--wp--preset--color--ink); }
+	.cc-stories__grid.is-odd > .cc-ride:last-child { grid-column: 1 / -1; border-right: 0; }
+	.cc-story .cc-ride__name { font-size: 40px; }
+	.cc-stories__grid > .cc-ride:first-child .cc-ride__name { font-size: clamp(44px, 6vw, 72px); }
+	.cc-stories__grid > .cc-ride:first-child .cc-story__txt { font-size: 18px; }
+	.cc-stories__grid > .cc-ride:first-child .cc-story { min-height: 380px; }
+	.cc-story { min-height: 340px; }
+}
+@media (min-width: 980px) {
+	.cc-stories__intro { padding-inline: 40px; }
+	.cc-story { padding: 26px 40px 30px; }
+	@media (hover: none) { .cc-story { padding-top: 0; } .cc-story__img { margin: 0 -40px 20px; } }
+}
+
+/* ---------- Our story page: quote + photo split, the timeline, the deal ---------- */
+.cc-pbody > .cc-split { max-width: 1280px; margin: 56px auto; padding-inline: 16px; display: grid; box-sizing: border-box; }
+.cc-split > * { margin: 0 !important; }
+.cc-split > .wp-block-quote { background: #FFB1EC; border: 1.5px solid #141217; padding: 36px 22px; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+.cc-split > .wp-block-quote p { margin: 0; font: 500 clamp(24px, 2.6vw, 36px)/1.18 var(--sans); letter-spacing: -.03em; }
+.cc-split > .wp-block-quote cite { font: 500 12px/1.3 var(--plex); letter-spacing: .08em; text-transform: uppercase; font-style: normal; }
+.cc-split > .wp-block-image img { width: 100%; height: 100%; min-height: 280px; object-fit: cover; display: block; border: 1.5px solid #141217; border-top: 0; box-sizing: border-box; }
+@media (min-width: 760px) {
+	.cc-split { grid-template-columns: 1fr 1fr; }
+	.cc-split > .wp-block-quote { padding: 48px 56px; }
+	.cc-split > .wp-block-image img { border-top: 1.5px solid #141217; border-left: 0; min-height: 440px; }
+}
+@media (min-width: 980px) { .cc-pbody > .cc-split { padding-inline: 40px; } }
+
+.cc-pbody > .cc-tl { position: relative; max-width: 1200px; margin: 28px auto 72px; padding-inline: 16px; box-sizing: content-box; }
+.cc-tl > .cc-tl__y { display: grid; grid-template-columns: 1fr; gap: 6px; padding: 18px 0; border-top: var(--hair); }
+.cc-tl > .cc-tl__y:last-of-type { border-bottom: var(--hair); }
+.cc-tl__y > * { margin: 0; }
+.cc-tl__y > .cc-tl__when { font: 800 clamp(40px, 5vw, 72px)/.9 var(--sans); letter-spacing: -.06em; }
+.cc-tl__y > h3 { font: 700 clamp(20px, 2vw, 26px)/1.15 var(--sans); letter-spacing: -.02em; margin-top: 6px; }
+.cc-tl__y > p:not(.cc-tl__when) { font: 400 18px/1.5 var(--garamond); max-width: 62ch; }
+.cc-tl__y > p a { color: inherit; text-underline-offset: 3px; }
+.cc-tl__y.is-hi { background: #FFB1EC; padding-inline: 16px; margin-inline: -16px; }
+@media (min-width: 980px) {
+	.cc-pbody > .cc-tl { padding-inline: 40px; }
+	.cc-tl > .cc-tl__y { grid-template-columns: 180px minmax(0, 1fr); column-gap: 40px; padding: 24px 0; align-items: start; }
+	.cc-tl__y > .cc-tl__when { grid-row: span 2; }
+	.cc-tl__y > h3 { margin-top: 4px; }
+	.cc-tl__y > p:not(.cc-tl__when) { font-size: 20px; }
+	.cc-tl__y.is-hi { padding-inline: 24px; margin-inline: -24px; }
+}
+
+.cc-proj--build .cc-pbody > .wp-block-list.cc-deal { max-width: 640px; margin: 8px auto 28px; padding: 0 16px; list-style: none; box-sizing: content-box; }
+.cc-deal li { display: grid; grid-template-columns: 80px 1fr; gap: 12px; padding: 12px 0; border-top: var(--hair); font: 400 19px/1.4 var(--garamond); }
+.cc-deal li:last-child { border-bottom: var(--hair); }
+.cc-deal li strong { font: 500 11px/2.1 var(--plex); letter-spacing: .08em; text-transform: uppercase; }
+.cc-pbody > .wp-block-buttons.cc-links { max-width: 640px; margin: 24px auto 0; padding-inline: 16px; gap: 8px; box-sizing: content-box; }
+.cc-pbody > .wp-block-buttons.cc-links .wp-block-button__link { background: transparent; color: #141217; border: var(--hair); border-radius: 999px; padding: 12px 18px; font: 700 15px/1 var(--sans); }
+.cc-pbody > .wp-block-buttons.cc-links .wp-block-button:last-child .wp-block-button__link { background: #141217; color: #F4EEE4; }
+.cc-proj--build .cc-pbody > p.cc-credit { font: 500 11px/1.5 var(--plex); letter-spacing: .06em; text-transform: uppercase; color: #5B5560; margin-top: 40px; }
+@media (min-width: 980px) { .cc-proj--build .cc-pbody > .cc-kicker { padding-inline: 40px; } }

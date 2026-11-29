@@ -24,7 +24,7 @@ require_once __DIR__ . '/story.php';
 function cc_project_fields() {
 	return array(
 		'num'        => array( 'Number', 'text', 'Shown as "Project 08". Leave empty for none.' ),
-		'kind'       => array( 'Kind', 'select', array( 'Film' => 'Film', 'Race' => 'Race', 'Field project' => 'Field project', 'Repaint' => 'Repaint / collab', 'Launch' => 'Launch film' ) ),
+		'kind'       => array( 'Kind', 'select', array( 'Film' => 'Film', 'Race' => 'Race', 'Field project' => 'Field project', 'Repaint' => 'Repaint / collab', 'Launch' => 'Launch film', 'Story' => 'Our story (always first on Our Stories)' ) ),
 		'years'      => array( 'Year(s)', 'text', 'e.g. 2025 or 2023–2026' ),
 		'with'       => array( 'With', 'text', 'Partner or client, e.g. Standert, Tailfin, Koos' ),
 		'credits'    => array( 'Credits', 'textarea', 'One per line, "Label: Name", e.g. "Photos: Julian Robinet". Shown in the strip under the title.' ),
@@ -33,6 +33,7 @@ function cc_project_fields() {
 		'hero_video' => array( 'Cover video (.mp4)', 'url', 'Optional short silent loop that plays behind the title instead of the cover photo.' ),
 		'hero_url'   => array( 'Cover photo URL', 'url', 'Only if no featured image is set.' ),
 		'tagline'    => array( 'Cover line', 'text', 'Build look only: the pink serif line under the title, e.g. ": cute and dirty"' ),
+		'tags'       => array( 'Tags', 'text', 'Our Stories block: two or three short pills, comma separated, e.g. "Free to borrow, Rider to rider"' ),
 		'link'       => array( 'Link', 'url', 'e.g. the event page' ),
 		'link_label' => array( 'Link text', 'text', 'e.g. "Enter Road to Desolation"' ),
 		'look'       => array( 'Look', 'select', array( 'cc' => 'Community Connect (colour, serif title)', 'standert' => 'Standert (white, black, long read)', 'story' => 'Story (magazine: day openers from GPX, route map, phone tapes)', 'build' => 'Build (repaint or build: cover photo, colour blocks, hand drawings)' ) ),
@@ -47,12 +48,12 @@ function cc_project_get( $id, $key ) {
 add_action( 'init', function () {
 	register_post_type( CC_PROJECT, array(
 		'labels'       => array(
-			'name' => 'Projects', 'singular_name' => 'Project', 'add_new_item' => 'Add project', 'edit_item' => 'Edit project',
-			'all_items' => 'All projects', 'menu_name' => 'Projects', 'view_item' => 'View project',
+			'name' => 'Stories', 'singular_name' => 'Story', 'add_new_item' => 'Add story', 'edit_item' => 'Edit story',
+			'all_items' => 'All stories', 'menu_name' => 'Our Stories', 'view_item' => 'View story',
 		),
 		'public'       => true,
-		'has_archive'  => 'projects',
-		'rewrite'      => array( 'slug' => 'projects', 'with_front' => false ),
+		'has_archive'  => 'our-stories',
+		'rewrite'      => array( 'slug' => 'our-stories', 'with_front' => false ),
 		'show_in_rest' => true,
 		'menu_icon'    => 'dashicons-format-video',
 		'menu_position' => 21,
@@ -68,9 +69,9 @@ add_action( 'init', function () {
 
 /* Flush the URLs once after this arrives, so /projects/ works straight away. */
 add_action( 'init', function () {
-	if ( get_option( 'cc_projects_rewrite' ) !== '1' ) {
+	if ( get_option( 'cc_projects_rewrite' ) !== '2' ) { // 2: projects moved under /our-stories/
 		flush_rewrite_rules( false );
-		update_option( 'cc_projects_rewrite', '1' );
+		update_option( 'cc_projects_rewrite', '2' );
 	}
 }, 99 );
 
@@ -276,7 +277,7 @@ add_shortcode( 'cc_projects', function ( $atts ) {
 		return $out;
 	}
 	$first = array_shift( $items );
-	$out  .= '<section class="cc-projs sect" id="projects"><div class="in max cc-projs__head"><div><h2 class="h">Projects</h2><p class="sub">Films, races, repaints and long rides from the collective.</p></div><a class="cc-projs__all" href="' . esc_url( get_post_type_archive_link( CC_PROJECT ) ) . '">All projects →</a></div>';
+	$out  .= '<section class="cc-projs sect" id="projects"><div class="in max cc-projs__head"><div><h2 class="h">Projects</h2><p class="sub">Films, races, repaints and long rides from the collective.</p></div><a class="cc-projs__all" href="' . esc_url( get_post_type_archive_link( CC_PROJECT ) ) . '">All stories →</a></div>';
 	$out  .= cc_project_feature( $first );
 	$out  .= '<ul class="cc-projs__grid max">' . implode( '', array_map( 'cc_project_card', array_slice( $items, 0, 4 ) ) ) . '</ul>';
 	$out  .= '<a class="cc-projs__more max" href="' . esc_url( get_post_type_archive_link( CC_PROJECT ) ) . '">All ' . ( count( $items ) + 1 ) . ' projects</a></section>';
@@ -365,7 +366,7 @@ add_shortcode( 'cc_project_end', function () {
 		$prev = $all[ ( $i - 1 + count( $all ) ) % count( $all ) ];
 		$next = $all[ ( $i + 1 ) % count( $all ) ];
 		$out .= sprintf(
-			'<nav class="cc-pnav" aria-label="More projects"><div class="max cc-pnav__in"><a href="%1$s"><small>← Previous</small><b>%2$s</b></a><a href="%3$s"><small>Next →</small><b>%4$s</b></a></div><p class="max cc-pnav__all"><a href="%5$s">All projects</a></p></nav>',
+			'<nav class="cc-pnav" aria-label="More stories"><div class="max cc-pnav__in"><a href="%1$s"><small>← Previous</small><b>%2$s</b></a><a href="%3$s"><small>Next →</small><b>%4$s</b></a></div><p class="max cc-pnav__all"><a href="%5$s">All stories</a></p></nav>',
 			esc_url( get_permalink( $prev ) ), esc_html( get_the_title( $prev ) ), esc_url( get_permalink( $next ) ), esc_html( get_the_title( $next ) ), esc_url( get_post_type_archive_link( CC_PROJECT ) )
 		);
 	}
@@ -487,3 +488,74 @@ add_action( 'admin_post_cc_projects_home', function () {
 	wp_safe_redirect( admin_url( 'edit.php?post_type=' . CC_PROJECT ) );
 	exit;
 } );
+
+/* ---------- Our Stories (/our-stories/): our own story first, then the projects ---------- */
+
+function cc_stories_sorted() {
+	$items = cc_projects_query();
+	usort( $items, function ( $a, $b ) {
+		$sa = 'Story' === cc_project_get( $a->ID, 'kind' ) ? 0 : 1;
+		$sb = 'Story' === cc_project_get( $b->ID, 'kind' ) ? 0 : 1;
+		return $sa <=> $sb; // usort is stable in PHP 8, so the menu order stays inside each group
+	} );
+	return $items;
+}
+
+function cc_story_kind_label( $id ) {
+	$k = cc_project_get( $id, 'kind' );
+	if ( 'Story' === $k ) {
+		return 'Our story';
+	}
+	$l = cc_project_fields()['kind'][2][ $k ] ?? $k;
+	return $l ?: 'Story';
+}
+
+function cc_story_block( $p, $i ) {
+	$id    = $p->ID;
+	$color = cc_project_get( $id, 'color' ) ?: 'cream';
+	$color = in_array( $color, array( 'pink', 'ochre', 'ink', 'sand', 'cream' ), true ) ? $color : 'cream';
+	$tags  = array_filter( array_map( 'trim', explode( ',', cc_project_get( $id, 'tags' ) ) ) );
+	$sub   = array_filter( array( cc_project_get( $id, 'years' ), cc_project_get( $id, 'with' ) ? 'with ' . cc_project_get( $id, 'with' ) : '' ) );
+	$img   = cc_project_cover( $id, 'large' );
+	$fs    = function_exists( 'cc_focus_style' ) && has_post_thumbnail( $id ) ? cc_focus_style( get_post_thumbnail_id( $id ) ) : '';
+	$film  = '' !== cc_project_get( $id, 'film' );
+	return '<li class="cc-ride cc-ride--' . esc_attr( $color ) . ( $img ? ' has-img' : '' ) . '"><a class="cc-story" href="' . esc_url( get_permalink( $id ) ) . '">'
+		. ( $img ? '<span class="cc-story__img" aria-hidden="true"><img src="' . esc_url( $img ) . '" alt="" loading="lazy" decoding="async"' . ( $fs ? ' style="' . esc_attr( $fs ) . '"' : '' ) . '></span>' : '' )
+		. '<span class="cc-ride__n">' . sprintf( '%02d', $i ) . ' · ' . esc_html( cc_story_kind_label( $id ) ) . '</span>'
+		. '<b class="cc-ride__name">' . esc_html( get_the_title( $id ) ) . '</b>'
+		. ( $sub ? '<span class="cc-ride__when">' . esc_html( implode( ' · ', $sub ) ) . '</span>' : '' )
+		. ( $tags ? '<span class="cc-ride__tags">' . implode( '', array_map( function ( $t ) { return '<span>' . esc_html( $t ) . '</span>'; }, $tags ) ) . '</span>' : '' )
+		. '<span class="cc-story__txt">' . esc_html( wp_strip_all_tags( get_the_excerpt( $id ) ) ) . '</span>'
+		. '<span class="cc-ride__more"><u>' . ( $film ? 'Watch and read' : 'Read the story' ) . '</u> →</span>'
+		. '</a></li>';
+}
+
+add_shortcode( 'cc_stories', function () {
+	$items = cc_stories_sorted();
+	$out   = '<section class="cc-stories"><div class="cc-stories__intro max"><p class="cc-crumb">The collective&nbsp;&nbsp;/&nbsp;&nbsp;<span>Our Stories</span></p><h1 class="cc-stories__h1">Our Stories</h1><p class="cc-stories__lede">How one borrowed bike turned into a collective, and everything we got up to on the bikes since: races, films, repaints and long rides.</p></div>';
+	if ( $items ) {
+		$i    = 0;
+		$rest = count( $items ) - ( 'Story' === cc_project_get( $items[0]->ID, 'kind' ) ? 1 : 0 );
+		$out .= '<ul class="cc-rides cc-stories__grid max' . ( $rest % 2 ? ' is-odd' : '' ) . '">' . implode( '', array_map( function ( $p ) use ( &$i ) { return cc_story_block( $p, ++$i ); }, $items ) ) . '</ul>';
+	}
+	return $out . '</section>';
+} );
+
+/* Old addresses: /our-story/ is now the first story, /projects/… moved to /our-stories/…. */
+add_action( 'template_redirect', function () {
+	$path = trim( (string) wp_parse_url( $_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH ), '/' );
+	$base = trim( (string) wp_parse_url( home_url(), PHP_URL_PATH ), '/' );
+	if ( $base && 0 === strpos( $path, $base . '/' ) ) {
+		$path = substr( $path, strlen( $base ) + 1 );
+	}
+	if ( 'our-story' === $path ) {
+		$first = cc_stories_sorted();
+		$to    = $first && 'Story' === cc_project_get( $first[0]->ID, 'kind' ) ? get_permalink( $first[0] ) : home_url( '/our-stories/' );
+		wp_safe_redirect( $to, 301 );
+		exit;
+	}
+	if ( preg_match( '~^projects(?:/(.*))?$~', $path, $m ) ) {
+		wp_safe_redirect( home_url( '/our-stories/' . ( empty( $m[1] ) ? '' : trailingslashit( $m[1] ) ) ), 301 );
+		exit;
+	}
+}, 1 );

@@ -26,7 +26,7 @@
 
 	// Ride types: on phones each one folds to its number and name; tap to open it.
 	var mq = matchMedia('(max-width: 759px)');
-	document.querySelectorAll('.cc-rides').forEach(function (list) {
+	document.querySelectorAll('.cc-rides:not(.cc-stories__grid)').forEach(function (list) {
 		var heads = [];
 		list.querySelectorAll('.cc-ride').forEach(function (ride) {
 			var name = ride.querySelector('.cc-ride__name');
