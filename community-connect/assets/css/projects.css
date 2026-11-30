@@ -687,7 +687,7 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 .cc-pbody .cc-thanks > .wp-block-list { max-width: 880px; }
 .cc-pbody .cc-thanks > .wp-block-list li { display: grid; grid-template-columns: minmax(92px, 32%) minmax(0, 1fr); column-gap: 20px; align-items: baseline; padding: 14px 0; font: 500 17px/1.4 var(--sans); letter-spacing: -.01em; }
 .cc-pbody .cc-thanks > .wp-block-list li > em { order: -1; font: 500 11px/1.9 var(--plex); letter-spacing: .08em; text-transform: uppercase; font-style: normal; color: #5B5560; text-align: left; }
-.cc-pbody .cc-thanks > .wp-block-list li > span { display: flex; flex-direction: column; gap: 2px; }
+.cc-pbody .cc-thanks > .wp-block-list li > span { display: block; line-height: 1.5; }
 .cc-pbody .cc-thanks > .wp-block-list li a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .cc-pbody .cc-thanks > .wp-block-list li a:hover { text-decoration-color: #FFB1EC; }
 @media (min-width: 980px) { .cc-pbody .cc-thanks > .wp-block-list li { font-size: 20px; grid-template-columns: 220px minmax(0, 1fr); } }
