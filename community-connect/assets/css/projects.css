@@ -262,6 +262,7 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 .cc-pbody > .wp-block-quote.is-style-voice cite { font: 500 12px/1 var(--plex, monospace); letter-spacing: .08em; text-transform: uppercase; font-style: normal; color: #141217; }
 .cc-pbody > .wp-block-quote.is-style-voice cite::before { content: '[Voice · '; }
 .cc-pbody > .wp-block-quote.is-style-voice cite::after { content: ']'; }
+.cc-pbody > .wp-block-quote.is-style-voice cite.cc-cite--name::before { content: '['; }
 @media (min-width: 980px) { .cc-pbody > .wp-block-quote.is-style-voice { padding-inline: 0; } }
 
 /* Margin note: the rider's hand, in ochre. */
