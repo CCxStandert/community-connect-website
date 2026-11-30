@@ -109,7 +109,15 @@ add_action( 'after_switch_theme', function () {
  * Speed: start downloading the first hero photo straight away on the home page.
  */
 add_action( 'wp_head', function () {
-	if ( is_front_page() ) {
-		printf( '<link rel="preload" as="image" href="%s" type="image/webp" fetchpriority="high">' . "\n", esc_url( get_theme_file_uri( 'assets/images/hero-ghc-2026.webp' ) ) );
+	if ( ! is_front_page() ) {
+		return;
 	}
+	// The first slide's photo, wherever it was set (the saved home template, else the theme's).
+	$url = get_theme_file_uri( 'assets/images/hero-ghc-2026.webp' );
+	$tpl = get_block_template( get_stylesheet() . '//front-page' );
+	if ( $tpl && preg_match( '/"backgroundImage":\{"url":"([^"]+)"/', (string) $tpl->content, $m ) ) {
+		$url = $m[1];
+	}
+	$type = preg_match( '/\.(jpe?g|png|webp|avif)$/i', $url, $e ) ? 'image/' . str_replace( 'jpg', 'jpeg', strtolower( $e[1] ) ) : '';
+	printf( '<link rel="preload" as="image" href="%s"%s fetchpriority="high">' . "\n", esc_url( $url ), $type ? ' type="' . esc_attr( $type ) . '"' : '' );
 }, 1 );
