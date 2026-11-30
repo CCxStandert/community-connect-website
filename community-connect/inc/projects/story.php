@@ -327,8 +327,40 @@ function cc_story_country_at( $lat, $lon, $countries ) {
 	return '';
 }
 
+/** Douglas–Peucker on [x, y] points, tolerance in the same units. */
+function cc_story_simplify( $pts, $tol ) {
+	$n = count( $pts );
+	if ( $n < 3 ) {
+		return $pts;
+	}
+	$keep = array_fill( 0, $n, false );
+	$keep[0] = $keep[ $n - 1 ] = true;
+	$stack = array( array( 0, $n - 1 ) );
+	while ( $stack ) {
+		list( $a, $b ) = array_pop( $stack );
+		$dx  = $pts[ $b ][0] - $pts[ $a ][0];
+		$dy  = $pts[ $b ][1] - $pts[ $a ][1];
+		$len = max( 1e-9, sqrt( $dx * $dx + $dy * $dy ) );
+		$far = 0;
+		$fi  = 0;
+		for ( $i = $a + 1; $i < $b; $i++ ) {
+			$dist = abs( $dy * $pts[ $i ][0] - $dx * $pts[ $i ][1] + $pts[ $b ][0] * $pts[ $a ][1] - $pts[ $b ][1] * $pts[ $a ][0] ) / $len;
+			if ( $dist > $far ) {
+				$far = $dist;
+				$fi  = $i;
+			}
+		}
+		if ( $far > $tol ) {
+			$keep[ $fi ] = true;
+			$stack[]     = array( $a, $fi );
+			$stack[]     = array( $fi, $b );
+		}
+	}
+	return array_values( array_intersect_key( $pts, array_filter( $keep ) ) );
+}
+
 add_shortcode( 'cc_story_route', function ( $atts ) {
-	$a    = shortcode_atts( array( 'peak' => '' ), $atts );
+	$a    = shortcode_atts( array( 'peak' => '', 'area' => '' ), $atts );
 	$days = cc_story_days();
 	if ( ! $days ) {
 		return '';
@@ -428,12 +460,14 @@ add_shortcode( 'cc_story_route', function ( $atts ) {
 	}
 
 	// Route, towns, crossings, peak.
+	// Lines are drawn at the same level of detail whatever the frame: anything smaller than ~600 m on the
+	// ground is smoothed away, so a 100 km loop reads as cleanly as a 900 km traverse.
+	$tol   = max( 1, .6 / 111.32 * $s );
 	$paths = $towns = $list = $marks = '';
 	$hiDay = 0;
 	foreach ( $days as $i => $d ) {
 		$dd = '';
-		foreach ( $d['line'] as $j => $q ) {
-			$t   = $T( $q );
+		foreach ( cc_story_simplify( array_map( $T, $d['line'] ), $tol ) as $j => $t ) {
 			$dd .= ( $j ? 'L' : 'M' ) . $t[0] . ' ' . $t[1];
 		}
 		$paths .= '<path class="cc-sroute__halo" d="' . $dd . '"/><path class="cc-sroute__p" data-day="' . ( $i + 1 ) . '" d="' . $dd . '"/>';
@@ -553,6 +587,23 @@ add_shortcode( 'cc_story_route', function ( $atts ) {
 			$labels .= '<text x="' . $best[1][0] . '" y="' . $best[1][1] . '" text-anchor="middle" class="cc-smap__big">' . esc_html( $nm ) . '</text>';
 		}
 	}
+	// A loop that stays in one country gets the name of its landscape instead, in the emptiest spot.
+	if ( '' !== $a['area'] ) {
+		$nm   = strtoupper( $a['area'] );
+		$bw   = strlen( $nm ) * 36;
+		$best = null;
+		for ( $gx = 1; $gx < 20; $gx++ ) {
+			for ( $gy = 1; $gy < 14; $gy++ ) {
+				$t  = array( $W * $gx / 20, $H * $gy / 14 );
+				$bx = array( $t[0] - $bw / 2, $t[1] - 34, $t[0] + $bw / 2, $t[1] + 4 );
+				$sc = $hits( $bx ) + ( $bx[0] < 16 || $bx[2] > $W - 16 || $bx[1] < 50 || $bx[3] > $H - 50 ? 99 : 0 );
+				if ( null === $best || $sc < $best[0] ) {
+					$best = array( $sc, $t );
+				}
+			}
+		}
+		$labels .= '<text x="' . $best[1][0] . '" y="' . $best[1][1] . '" text-anchor="middle" class="cc-smap__big">' . esc_html( $nm ) . '</text>';
+	}
 	$km50 = 50 / ( 111.32 * $k ) * $k * $s; // 50 km in px
 	$tk   = array_sum( array_column( $days, 'km' ) );
 	$tg   = array_sum( array_column( $days, 'gain' ) );
@@ -611,7 +662,7 @@ add_shortcode( 'cc_story_route', function ( $atts ) {
 		. '</svg><p class="cc-sroute__mcap">[Route · ' . count( $days ) . ' GPX tracks' . ( $nb ? ' · ' . $nb . ' border crossings' : '' ) . ' · N ↑]</p>'
 		. '<p class="cc-sroute__scale" data-px="' . round( $km50, 1 ) . '" data-w="' . $W . '"><i style="width:' . round( $km50 / $W * 100, 2 ) . '%"></i><span>0</span><span>50 km</span></p>'
 		. '</div><div class="cc-sroute__side"><div class="cc-sroute__sel" data-all="' . esc_attr( $all ) . '"><span>' . esc_html( $sel[0] ) . '</span><b>' . esc_html( $sel[1] ) . '</b><span>' . esc_html( $sel[2] ) . '</span></div>'
-		. '<ol class="cc-sroute__list">' . $list . '</ol><p class="cc-sroute__note">Planned route from GPX. Hatched: the country we crossed. Point at a day to light it up; tap to jump to it.</p></div>' . $elev . '</section>';
+		. '<ol class="cc-sroute__list">' . $list . '</ol><p class="cc-sroute__note">Planned route from GPX.' . ( $focus ? ' Hatched: the country we crossed.' : '' ) . ' Point at a day to light it up; tap to jump to it.</p></div>' . $elev . '</section>';
 } );
 
 /* ---------- [cc_story_tape src="" poster="" label="" meta="" caption="" side="right"] ---------- */
@@ -827,4 +878,40 @@ add_shortcode( 'cc_hand', function ( $atts ) {
 	$aria = $a['label'] ? ' role="img" aria-label="' . esc_attr( $a['label'] ) . '"' : ' aria-hidden="true" focusable="false"';
 	$svg  = preg_replace( '~<svg\b~', '<svg' . $aria, $svg, 1 );
 	return '<div class="cc-handsvg cc-handsvg--' . esc_attr( $name ) . '">' . $svg . '</div>';
+} );
+
+/* ---------- [cc_partners names="Standert|https://standert.de, MAAP|https://maap.cc"] ---------- */
+
+/**
+ * Partner strip at the end of a story. A logo is used when the theme has one at
+ * assets/images/partners/{slug}.svg (inlined, so it takes the text colour) or .png/.webp;
+ * until then the partner's name is set as a wordmark.
+ */
+add_shortcode( 'cc_partners', function ( $atts ) {
+	$a     = shortcode_atts( array( 'names' => '', 'label' => 'Made possible by' ), $atts );
+	$items = '';
+	foreach ( array_filter( array_map( 'trim', explode( ',', $a['names'] ) ) ) as $entry ) {
+		$parts = array_map( 'trim', explode( '|', $entry, 2 ) );
+		$name  = $parts[0];
+		$url   = $parts[1] ?? '';
+		$slug  = sanitize_title( $name );
+		$dir   = 'assets/images/partners/' . $slug;
+		$mark  = '';
+		if ( is_readable( get_theme_file_path( $dir . '.svg' ) ) ) {
+			$svg  = (string) file_get_contents( get_theme_file_path( $dir . '.svg' ) );
+			$svg  = preg_replace( '/<\?xml.*?\?>|<!--.*?-->/s', '', $svg );
+			$svg  = preg_replace( '/fill="#(000|000000|121212|141217|1d1d1b)"/i', 'fill="currentColor"', $svg );
+			$mark = preg_replace( '/<svg\b/', '<svg role="img" aria-label="' . esc_attr( $name ) . '" focusable="false"', $svg, 1 );
+		} else {
+			foreach ( array( 'png', 'webp' ) as $ext ) {
+				if ( is_readable( get_theme_file_path( $dir . '.' . $ext ) ) ) {
+					$mark = '<img src="' . esc_url( get_theme_file_uri( $dir . '.' . $ext ) ) . '" alt="' . esc_attr( $name ) . '" loading="lazy">';
+					break;
+				}
+			}
+		}
+		$mark   = $mark ?: '<span class="cc-partners__word">' . esc_html( $name ) . '</span>';
+		$items .= '<li>' . ( $url ? '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener">' . $mark . '</a>' : $mark ) . '</li>';
+	}
+	return $items ? '<section class="cc-partners" aria-label="' . esc_attr( $a['label'] ) . '"><p class="cc-partners__eye">[' . esc_html( $a['label'] ) . ']</p><ul>' . $items . '</ul></section>' : '';
 } );
