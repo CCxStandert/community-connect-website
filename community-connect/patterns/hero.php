@@ -17,7 +17,7 @@
 <!-- /wp:paragraph --><!-- wp:paragraph {"className":"is-style-hand-note"} -->
 <p class="is-style-hand-note">10 standerts, 0 fees x</p>
 <!-- /wp:paragraph --></div>
-<!-- /wp:group --><!-- wp:group {"className":"cc-cover cc-slide","style":{"background":{"backgroundImage":{"url":"<?php echo esc_url( get_theme_file_uri( 'assets/images/repaint.webp' ) ); ?>","source":"file","title":""},"backgroundSize":"cover","backgroundPosition":"50% 50%"},"spacing":{"blockGap":"0"}},"layout":{"type":"default"}} -->
+<!-- /wp:group --><!-- wp:group {"className":"cc-cover cc-slide","style":{"background":{"backgroundImage":{"url":"<?php echo esc_url( wp_get_attachment_image_url( 290, 'full' ) ?: get_theme_file_uri( 'assets/images/repaint.webp' ) ); ?>","source":"file","title":""},"backgroundSize":"cover","backgroundPosition":"50% 50%"},"spacing":{"blockGap":"0"}},"layout":{"type":"default"}} -->
 <div class="wp-block-group cc-cover cc-slide"><!-- wp:paragraph {"className":"is-style-pill-tag"} -->
 <p class="is-style-pill-tag">New project</p>
 <!-- /wp:paragraph --><!-- wp:heading {"className":"cc-hero-title"} -->
@@ -27,7 +27,7 @@
 <!-- /wp:paragraph --><!-- wp:paragraph {"className":"is-style-hand-note"} -->
 <p class="is-style-hand-note">2 bikes, repainted x</p>
 <!-- /wp:paragraph --></div>
-<!-- /wp:group --><!-- wp:group {"className":"cc-cover cc-slide","style":{"background":{"backgroundImage":{"url":"<?php echo esc_url( get_theme_file_uri( 'assets/images/desolation.webp' ) ); ?>","source":"file","title":""},"backgroundSize":"cover","backgroundPosition":"50% 50%"},"spacing":{"blockGap":"0"}},"layout":{"type":"default"}} -->
+<!-- /wp:group --><!-- wp:group {"className":"cc-cover cc-slide","style":{"background":{"backgroundImage":{"url":"<?php echo esc_url( get_theme_file_uri( 'assets/images/events-rtd.webp' ) ); ?>","source":"file","title":""},"backgroundSize":"cover","backgroundPosition":"50% 50%"},"spacing":{"blockGap":"0"}},"layout":{"type":"default"}} -->
 <div class="wp-block-group cc-cover cc-slide"><!-- wp:paragraph {"className":"is-style-pill-tag"} -->
 <p class="is-style-pill-tag">Events 2027</p>
 <!-- /wp:paragraph --><!-- wp:heading {"className":"cc-hero-title"} -->

@@ -282,7 +282,7 @@ footer.foot .fine { text-align: center; font-size: 14px; margin: 0 0 12px; }
 @media (min-width: 1281px) { .cc-rides { border-left: 1.5px solid var(--wp--preset--color--ink); border-right: 1.5px solid var(--wp--preset--color--ink); } }
 
 /* --- newsletter --- */
-.cc-nl-sect { padding-bottom: 32px; }
+.sect.cc-nl-sect { padding-bottom: 48px; } /* .sect from the plugin's landing.css sets 0 and can load later */
 .cc-landing .cc-nl-sect .cc-nl-lede { font: 400 22px/1.15 'Inter Tight', sans-serif; letter-spacing: -.025em; margin: 2px 0 10px !important; }
 .cc-nl { margin-top: 22px !important; max-width: 880px; }
 .cc-nl__fields { display: grid; grid-template-columns: 1fr; gap: 12px; }
