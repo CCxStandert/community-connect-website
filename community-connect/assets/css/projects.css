@@ -666,3 +666,28 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 .cc-pfilm--build { background: #141217; padding: 40px 0 48px; }
 .cc-pfilm--build .cc-pfilm__eye { font-family: var(--plex); opacity: 1; color: #FFB1EC; }
 @media (min-width: 980px) { .cc-pfilm--build { padding: 72px 0 80px; } }
+
+/* Hairline "opens elsewhere" arrow (never the emoji) */
+.cc-ext { display: inline-block; width: .62em; height: .62em; margin-left: .15em; vertical-align: .08em; }
+
+/* Detail gallery on phones: wide, two, two, wide… so nothing is left on its own */
+@media (max-width: 979px) {
+	.cc-proj--build .cc-pbody > .wp-block-gallery.cc-detail { gap: 8px; }
+	.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x),
+	.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x):is(:nth-child(1), :nth-child(6)) { grid-column: auto; }
+	.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x) img,
+	.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x):is(:nth-child(1), :nth-child(6)) img { aspect-ratio: 1 / 1; }
+	.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x):nth-child(3n+1) { grid-column: 1 / -1; }
+	.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x):nth-child(3n+1) img { aspect-ratio: 3 / 2; }
+	.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x):last-child:nth-child(3n+2) { grid-column: 1 / -1; }
+	.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x):last-child:nth-child(3n+2) img { aspect-ratio: 3 / 2; }
+}
+
+/* Credits: a clean two-column table. Role on the left in mono, names stacked on the right. */
+.cc-pbody .cc-thanks > .wp-block-list { max-width: 880px; }
+.cc-pbody .cc-thanks > .wp-block-list li { display: grid; grid-template-columns: minmax(92px, 32%) minmax(0, 1fr); column-gap: 20px; align-items: baseline; padding: 14px 0; font: 500 17px/1.4 var(--sans); letter-spacing: -.01em; }
+.cc-pbody .cc-thanks > .wp-block-list li > em { order: -1; font: 500 11px/1.9 var(--plex); letter-spacing: .08em; text-transform: uppercase; font-style: normal; color: #5B5560; text-align: left; }
+.cc-pbody .cc-thanks > .wp-block-list li > span { display: flex; flex-direction: column; gap: 2px; }
+.cc-pbody .cc-thanks > .wp-block-list li a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.cc-pbody .cc-thanks > .wp-block-list li a:hover { text-decoration-color: #FFB1EC; }
+@media (min-width: 980px) { .cc-pbody .cc-thanks > .wp-block-list li { font-size: 20px; grid-template-columns: 220px minmax(0, 1fr); } }

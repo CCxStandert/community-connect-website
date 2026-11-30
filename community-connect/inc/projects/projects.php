@@ -344,7 +344,7 @@ add_shortcode( 'cc_project_film', function () {
 	$title = cc_project_get( $id, 'film_title' ) ?: 'The film';
 	return '<section class="cc-pfilm cc-pfilm--' . esc_attr( cc_project_get( $id, 'look' ) ?: 'cc' ) . '" id="film"><div class="max cc-pfilm__in"><p class="cc-pfilm__eye">' . esc_html( $title ) . '</p>'
 		. cc_project_player( $film, $v['thumb'] ? '' : cc_project_cover( $id, 'full' ), 'Play ' . strtolower( $title ) )
-		. ( ! empty( $v['watch'] ) ? '<a class="cc-pfilm__ext" href="' . esc_url( $v['watch'] ) . '" target="_blank" rel="noopener">Watch on ' . ( false !== strpos( $v['watch'], 'vimeo' ) ? 'Vimeo' : 'YouTube' ) . ' ↗</a>' : '' )
+		. ( ! empty( $v['watch'] ) ? '<a class="cc-pfilm__ext" href="' . esc_url( $v['watch'] ) . '" target="_blank" rel="noopener">Watch on ' . ( false !== strpos( $v['watch'], 'vimeo' ) ? 'Vimeo' : 'YouTube' ) . ' <svg class="cc-ext" width="11" height="11" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2.5 9.5 9.5 2.5M3.5 2.5h6v6" fill="none" stroke="currentColor" stroke-width="1.1"/></svg></a>' : '' )
 		. '</div></section>';
 } );
 
@@ -357,7 +357,7 @@ add_shortcode( 'cc_project_end', function () {
 	$link = cc_project_get( $id, 'link' );
 	if ( $link ) {
 		$ext  = ! ( 0 === strpos( $link, home_url() ) || 0 === strpos( $link, '/' ) );
-		$out .= '<section class="cc-pend"><div class="max cc-pend__in"><p class="cc-pend__eye">' . esc_html( get_the_title( $id ) ) . '</p><a class="cc-pend__btn" href="' . esc_url( $link ) . '"' . ( $ext ? ' target="_blank" rel="noopener"' : '' ) . '>' . esc_html( cc_project_get( $id, 'link_label' ) ?: 'Go to the project page' ) . ( $ext ? ' ↗' : ' →' ) . '</a></div></section>';
+		$out .= '<section class="cc-pend"><div class="max cc-pend__in"><p class="cc-pend__eye">' . esc_html( get_the_title( $id ) ) . '</p><a class="cc-pend__btn" href="' . esc_url( $link ) . '"' . ( $ext ? ' target="_blank" rel="noopener"' : '' ) . '>' . esc_html( cc_project_get( $id, 'link_label' ) ?: 'Go to the project page' ) . ( $ext ? ' <svg class="cc-ext" width="11" height="11" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2.5 9.5 9.5 2.5M3.5 2.5h6v6" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>' : ' →' ) . '</a></div></section>';
 	}
 	// Previous / next in the list order.
 	$all = wp_list_pluck( cc_projects_query(), 'ID' );
