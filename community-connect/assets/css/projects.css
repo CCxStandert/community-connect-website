@@ -561,9 +561,9 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 @media (min-width: 980px) {
 	.cc-proj--build .cc-pbody > .wp-block-gallery.cc-detail { grid-template-columns: repeat(12, minmax(0, 1fr)); padding-inline: 40px; }
 	.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x) { grid-column: span 4; }
-	.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x):is(:nth-child(1), :nth-child(6)) { grid-column: span 8; }
-	.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x):is(:nth-child(1), :nth-child(6)) img { aspect-ratio: auto; height: 100% !important; min-height: 0; }
-	.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x):is(:nth-child(1), :nth-child(2), :nth-child(6), :nth-child(7)) img { height: min(52vw, 620px) !important; aspect-ratio: auto; }
+	.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x):nth-child(5n+1) { grid-column: span 8; }
+	.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x):is(:nth-child(5n+1), :nth-child(5n+2)) img { height: min(52vw, 620px) !important; aspect-ratio: auto; }
+	.cc-proj--build .cc-pbody .cc-detail > figure.wp-block-image:not(#x):nth-child(5n+1):last-child { grid-column: 1 / -1; }
 }
 
 /* ---------- Our Stories: the index (blocks like the rides: two per row, alternating colours; the cover photo fades in behind on hover) ---------- */
