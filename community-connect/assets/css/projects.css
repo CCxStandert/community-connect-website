@@ -691,3 +691,6 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 .cc-pbody .cc-thanks > .wp-block-list li a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .cc-pbody .cc-thanks > .wp-block-list li a:hover { text-decoration-color: #FFB1EC; }
 @media (min-width: 980px) { .cc-pbody .cc-thanks > .wp-block-list li { font-size: 20px; grid-template-columns: 220px minmax(0, 1fr); } }
+
+/* Route panel: the day title always takes two lines' space, so the list below never shifts under the pointer */
+.cc-sroute__sel b { min-height: 2em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-wrap: balance; }
