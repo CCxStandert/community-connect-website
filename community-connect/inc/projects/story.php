@@ -911,7 +911,7 @@ add_shortcode( 'cc_partners', function ( $atts ) {
 			}
 		}
 		$mark   = $mark ?: '<span class="cc-partners__word">' . esc_html( $name ) . '</span>';
-		$items .= '<li>' . ( $url ? '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener">' . $mark . '</a>' : $mark ) . '</li>';
+		$items .= '<li data-partner="' . esc_attr( $slug ) . '">' . ( $url ? '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener">' . $mark . '</a>' : $mark ) . '</li>';
 	}
 	return $items ? '<section class="cc-partners" aria-label="' . esc_attr( $a['label'] ) . '"><p class="cc-partners__eye">[' . esc_html( $a['label'] ) . ']</p><ul>' . $items . '</ul></section>' : '';
 } );
