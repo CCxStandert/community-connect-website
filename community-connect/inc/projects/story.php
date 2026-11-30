@@ -915,3 +915,28 @@ add_shortcode( 'cc_partners', function ( $atts ) {
 	}
 	return $items ? '<section class="cc-partners" aria-label="' . esc_attr( $a['label'] ) . '"><p class="cc-partners__eye">[' . esc_html( $a['label'] ) . ']</p><ul>' . $items . '</ul></section>' : '';
 } );
+
+/* ---------- [cc_logo name="standert" width="160px"] — partner logos kept in the theme, for any page ---------- */
+add_shortcode( 'cc_logo', function ( $atts ) {
+	$a    = shortcode_atts( array( 'name' => '', 'width' => '160px', 'url' => '' ), $atts );
+	$slug = sanitize_title( $a['name'] );
+	$dir  = 'assets/images/partners/' . $slug;
+	$mark = '';
+	if ( $slug && is_readable( get_theme_file_path( $dir . '.svg' ) ) ) {
+		$svg  = preg_replace( '/<\?xml.*?\?>|<!--.*?-->/s', '', (string) file_get_contents( get_theme_file_path( $dir . '.svg' ) ) );
+		$mark = preg_replace( '/<svg\b/', '<svg role="img" aria-label="' . esc_attr( $a['name'] ) . '" focusable="false"', $svg, 1 );
+	} elseif ( $slug ) {
+		foreach ( array( 'png', 'webp' ) as $ext ) {
+			if ( is_readable( get_theme_file_path( $dir . '.' . $ext ) ) ) {
+				$mark = '<img src="' . esc_url( get_theme_file_uri( $dir . '.' . $ext ) ) . '" alt="' . esc_attr( $a['name'] ) . '" loading="lazy">';
+				break;
+			}
+		}
+	}
+	if ( ! $mark ) {
+		return '';
+	}
+	$style = 'width:' . esc_attr( preg_replace( '/[^0-9a-z%.]/i', '', $a['width'] ) );
+	$inner = '<span class="cc-logo" style="' . $style . '">' . $mark . '</span>';
+	return $a['url'] ? '<a href="' . esc_url( $a['url'] ) . '" target="_blank" rel="noopener" class="cc-logo-link">' . $inner . '</a>' : $inner;
+} );
