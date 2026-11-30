@@ -199,6 +199,10 @@ class CC_Fleet_Install {
 		CC_Fleet_Parts::create_table( $c );
 		CC_Fleet_Expenses::create_table( $c );
 		CC_Fleet_Outbox::create_table();
+		if ( ! class_exists( 'CC_Fleet_Returns' ) ) {
+			require_once CC_FLEET_DIR . 'includes/class-returns.php';
+		}
+		CC_Fleet_Returns::create_table( $c ); // Return check-ins (rider rating, bike condition).
 	}
 
 	public static function add_roles() {

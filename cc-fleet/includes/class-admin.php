@@ -123,7 +123,8 @@ class CC_Fleet_Admin {
 			}
 			$url   = wp_nonce_url( admin_url( 'admin-post.php?action=cc_fleet_loan_status&id=' . $loan->id . '&to=' . $to ), 'cc_fleet_loan_status_' . $loan->id );
 			$class = in_array( $to, array( 'approved', 'out', 'returned' ), true ) ? 'button button-primary' : 'button';
-			$html .= sprintf( '<a class="%s" href="%s">%s</a> ', $class, esc_url( $url ), esc_html( $labels[ $to ] ?? $to ) );
+			$attrs = 'returned' === $to && class_exists( 'CC_Fleet_Returns' ) ? CC_Fleet_Returns::button_attrs( $loan ) : ''; // Opens the return check-in.
+			$html .= sprintf( '<a class="%s" href="%s"%s>%s</a> ', $class, esc_url( $url ), $attrs, esc_html( $labels[ $to ] ?? $to ) );
 		}
 		return $html;
 	}
@@ -404,6 +405,9 @@ class CC_Fleet_Admin {
 		self::notices();
 		if ( $loan ) {
 			echo '<p>' . CC_Fleet_Loans::status_badge( $loan ) . ' &nbsp; ' . self::status_buttons( $loan ) . '</p>'; // phpcs:ignore
+			if ( class_exists( 'CC_Fleet_Returns' ) ) {
+				echo CC_Fleet_Returns::summary( CC_Fleet_Returns::for_loan( $loan->id ) ); // phpcs:ignore -- escaped inside.
+			}
 			if ( $loan->bike_id ) {
 				$clash = CC_Fleet_Loans::conflicts( $loan->bike_id, $loan->start_date, $loan->end_date, $loan->id, true );
 				foreach ( $clash as $c ) {
@@ -719,6 +723,13 @@ class CC_Fleet_Admin {
 			if ( $r->id ) {
 				printf( '<h2>Loans</h2><p><a class="button" href="%s">+ New loan for %s</a></p>', esc_url( self::url( 'cc-fleet-loan', array( 'rider_id' => $r->id ) ) ), esc_html( strtok( $r->name, ' ' ) ) );
 				self::loan_rows( CC_Fleet_Loans::query( array( 'rider_id' => $r->id, 'limit' => 100 ) ), false );
+				$checks = class_exists( 'CC_Fleet_Returns' ) ? CC_Fleet_Returns::query( 'rider_id', $r->id ) : array();
+				if ( $checks ) {
+					echo '<h2>Return check-ins</h2><p class="cc-muted">The rating above is the average of these.</p>';
+					foreach ( $checks as $c ) {
+						echo CC_Fleet_Returns::summary( $c, true ); // phpcs:ignore -- escaped inside.
+					}
+				}
 			}
 			echo '</div>';
 			return;
