@@ -211,6 +211,39 @@ add_filter( 'wp_content_img_tag', function ( $html, $context, $id ) {
 	return $html;
 }, 10, 3 );
 
+/*
+ * Groups with a background photo (the home slides): when the photo is in the media library,
+ * its focus point becomes the background position, unless the block already set one by hand
+ * other than the default centre.
+ */
+add_filter( 'render_block_core/group', function ( $html, $block ) {
+	$bg = $block['attrs']['style']['background']['backgroundImage'] ?? null;
+	if ( empty( $bg['url'] ) ) {
+		return $html;
+	}
+	$pos = $block['attrs']['style']['background']['backgroundPosition'] ?? '';
+	if ( '' !== $pos && ! in_array( $pos, array( '50% 50%', 'center', 'center center' ), true ) ) {
+		return $html;
+	}
+	$id = (int) ( $bg['id'] ?? 0 );
+	if ( ! $id ) {
+		$id = attachment_url_to_postid( $bg['url'] );
+	}
+	$p = $id ? cc_focus_get( $id ) : null;
+	if ( ! $p ) {
+		return $html;
+	}
+	$xy = round( $p[0], 1 ) . '% ' . round( $p[1], 1 ) . '%';
+	$t  = new WP_HTML_Tag_Processor( $html );
+	if ( ! $t->next_tag() ) {
+		return $html;
+	}
+	$st = (string) $t->get_attribute( 'style' );
+	$st = preg_replace( '/background-position:[^;]*;?/', '', $st );
+	$t->set_attribute( 'style', rtrim( $st, '; ' ) . ';background-position:' . $xy . ';--fx:' . round( $p[0], 1 ) . '%;--fy:' . round( $p[1], 1 ) . '%' );
+	return $t->get_updated_html();
+}, 10, 2 );
+
 /* Older photos: worked through in the background, 25 at a time. */
 add_action( 'init', function () {
 	if ( get_option( 'cc_focus_backfill_done' ) !== '1' && ! wp_next_scheduled( 'cc_focus_backfill' ) ) {
