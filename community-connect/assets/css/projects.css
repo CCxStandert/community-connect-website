@@ -934,7 +934,7 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 	.cc-rmap__name.is-area { font-size: 9px; letter-spacing: .16em; }
 	.cc-rmap__r { stroke-width: 2px; }
 	.cc-rmap__scale { left: auto; right: 12px; bottom: 12px; font-size: 10px; }
-	.cc-rmap__north { right: 12px; top: 12px; width: 24px; height: 24px; font-size: 10px; }
+	.cc-rmap__north { right: auto; left: 12px; top: 12px; width: 24px; height: 24px; font-size: 10px; }
 	.cc-rmap__src { display: none; }
 	.cc-rmap__tag small { display: none; }
 	.cc-rmap__key { grid-template-columns: repeat(3, 1fr); }
