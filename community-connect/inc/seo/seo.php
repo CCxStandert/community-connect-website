@@ -380,7 +380,9 @@ add_filter( 'wp_robots', function ( $robots ) {
 	$private = $private || ( is_singular() && cc_seo_hidden( get_queried_object_id() ) ) || is_category( 'uncategorized' );
 	if ( $private || is_search() ) {
 		$robots['noindex'] = true;
-		$robots['follow']  = true;
+		if ( empty( $robots['nofollow'] ) ) {
+			$robots['follow'] = true;
+		}
 	} elseif ( get_option( 'blog_public' ) ) {
 		$robots['max-image-preview'] = 'large';
 	}
