@@ -181,7 +181,8 @@ add_shortcode( 'cc_race_edition', function ( $atts ) {
 		'Date'      => $e['date'] ?? '',
 		'Route'     => $e['route'] ?? '',
 		'Weather'   => $e['weather'] ?? '',
-		'Riders'    => $rs ? count( $rs ) . ' started · ' . count( $fin ) . ' finished' . ( $out ? ' · ' . $out . ' out' : '' ) : '',
+		'Riders'    => $rs ? ( ! empty( $e['registered'] ) ? (int) $e['registered'] . ' registered · ' : '' ) . count( $rs ) . ' started · ' . count( $fin ) . ' finished' . ( $out ? ' · ' . $out . ' out' : '' ) : '',
+		'Note'      => $e['riders_note'] ?? '',
 	) );
 	$dl = '';
 	foreach ( $stats as $k => $v ) {
