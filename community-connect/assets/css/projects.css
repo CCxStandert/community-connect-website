@@ -884,7 +884,7 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 .cc-rmap__c { fill: none; stroke: var(--rm-ink); stroke-opacity: .13; stroke-width: .6px; }
 .cc-rmap__c.is-idx { stroke-opacity: .3; stroke-width: .9px; }
 .cc-rmap__road { fill: none; stroke: var(--rm-ink); stroke-opacity: .45; stroke-width: 1px; stroke-dasharray: 6 3; }
-.cc-rmap__river { fill: none; stroke: var(--rm-green); stroke-opacity: .7; stroke-width: 1px; }
+.cc-rmap__river { fill: none; stroke: var(--rm-green); stroke-opacity: .4; stroke-width: .8px; }
 .cc-rmap__water { fill: var(--rm-green); stroke: none; }
 .cc-rmap__r { fill: none; stroke: var(--rm-ink); stroke-width: 2.5px; stroke-linejoin: round; stroke-linecap: round; transition: opacity .2s, stroke-width .2s; }
 .cc-rmap__r--1 { stroke: var(--rm-green); }
@@ -902,9 +902,9 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 .cc-rmap__pin.is-end .cc-rmap__tag { left: auto; right: 14px; text-align: right; }
 .cc-rmap__pin.is-start .cc-rmap__tag, .cc-rmap__pin.is-finish .cc-rmap__tag { padding: 6px 14px 7px; border: 1px solid var(--rm-ink); border-radius: 999px; background: #fbf8f2; }
 .cc-rmap__tag small { display: block; font-size: 12px; color: rgba(20,18,23,.6); }
-.cc-rmap__name { transform: translate(-50%, -50%); font: italic 400 13px/1 var(--rm-font); letter-spacing: .02em; color: rgba(20,18,23,.55); white-space: nowrap; pointer-events: none; }
+.cc-rmap__name { transform: translate(-50%, -50%); font: italic 400 13px/1 var(--rm-font); letter-spacing: .02em; color: rgba(20,18,23,.55); white-space: nowrap; pointer-events: none; text-shadow: 0 0 3px #fbf8f2, 0 0 3px #fbf8f2, 0 0 6px #fbf8f2; }
 .cc-rmap__name.is-area { font: 400 12px/1 var(--rm-font); letter-spacing: .22em; text-transform: uppercase; }
-.cc-rmap__name.is-water { color: var(--rm-green); transform: translate(-50%, -160%); }
+.cc-rmap__name.is-water { color: var(--rm-green); transform: translate(6px, -230%); }
 .cc-rmap__ref { transform: translate(-50%, -50%); padding: 2px 6px; border: 1px solid var(--rm-ink); border-radius: 3px; background: #fbf8f2; font: 700 10px/1 var(--rm-font); color: var(--rm-ink); }
 .cc-rmap__scale { position: absolute; left: 20px; bottom: 18px; padding-top: 6px; border-top: 2px solid var(--rm-ink); font: 400 12px/1 var(--rm-font); color: var(--rm-ink); }
 .cc-rmap__north { position: absolute; right: 20px; top: 18px; width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--rm-ink); border-radius: 50%; background: #fbf8f2; font: 700 12px/1 var(--rm-font); color: var(--rm-ink); }
