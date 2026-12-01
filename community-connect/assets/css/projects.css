@@ -881,9 +881,9 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 .cc-rmap__stage { position: relative; border: 1px solid var(--rm-ink); background: #fbf8f2; overflow: hidden; font-family: var(--rm-font); }
 .cc-rmap svg { display: block; width: 100%; height: auto; }
 .cc-rmap svg path { vector-effect: non-scaling-stroke; }
-.cc-rmap__c { fill: none; stroke: var(--rm-ink); stroke-opacity: .13; stroke-width: .6px; }
-.cc-rmap__c.is-idx { stroke-opacity: .3; stroke-width: .9px; }
-.cc-rmap__road { fill: none; stroke: var(--rm-ink); stroke-opacity: .45; stroke-width: 1px; stroke-dasharray: 6 3; }
+.cc-rmap__c { fill: none; stroke: var(--rm-ink); stroke-opacity: .07; stroke-width: .6px; }
+.cc-rmap__c.is-idx { stroke-opacity: .16; stroke-width: .8px; }
+.cc-rmap__road { fill: none; stroke: var(--rm-ink); stroke-opacity: .3; stroke-width: 1px; stroke-dasharray: 6 3; }
 .cc-rmap__river { fill: none; stroke: var(--rm-green); stroke-opacity: .4; stroke-width: .8px; }
 .cc-rmap__water { fill: var(--rm-green); stroke: none; }
 .cc-rmap__r { fill: none; stroke: var(--rm-ink); stroke-width: 2.5px; stroke-linejoin: round; stroke-linecap: round; transition: opacity .2s, stroke-width .2s; }
@@ -909,6 +909,8 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 .cc-rmap__scale { position: absolute; left: 20px; bottom: 18px; padding-top: 6px; border-top: 2px solid var(--rm-ink); font: 400 12px/1 var(--rm-font); color: var(--rm-ink); }
 .cc-rmap__north { position: absolute; right: 20px; top: 18px; width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--rm-ink); border-radius: 50%; background: #fbf8f2; font: 700 12px/1 var(--rm-font); color: var(--rm-ink); }
 .cc-rmap__src { position: absolute; right: 20px; bottom: 16px; font: 400 10px/1.2 var(--rm-font); color: rgba(20,18,23,.5); text-align: right; max-width: 60%; }
+/* The event's own icon, dropped on the map at an angle like a hand drawing. */
+.cc-rmap__icon { position: absolute; z-index: 1; width: clamp(44px, 7vw, 84px); height: auto; transform: translate(-50%, -50%) rotate(-14deg); pointer-events: none; }
 /* Key: a row of tiles under the map, like a bike grid. */
 .cc-rmap figcaption, .cc-proj--story .cc-pbody .cc-rmap figcaption { margin: 0; padding: 0; border: 1px solid var(--rm-ink); border-top: 0; background: #fbf8f2; font: 400 15px/1.2 var(--rm-font); letter-spacing: 0; text-transform: none; color: var(--rm-ink); }
 .cc-rmap__key { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); list-style: none; margin: 0; padding: 0; }

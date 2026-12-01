@@ -8,6 +8,7 @@
  *   results  { "2023": [ { p, no, n, g, c, t, s } ] }   p = position within gender, g = M|W, s = DNF|OTL
  *   hop      [ { r, n, g, t, wr } ]                      the Hall of Pain, ranked; wr = women's rank
  *   hop_label, map_label  strings                      the Hall of Pain eyebrow, the map's accessible name
+ *   map_icon { file, lat, lon }                         an icon from assets/images/logos dropped on the map
  *
  * Shortcodes: [cc_race_routes] [cc_race_edition y="2023"] [cc_race_results] [cc_race_hop] [cc_film url="" title=""]
  *
@@ -194,6 +195,8 @@ add_shortcode( 'cc_race_map', function () {
 		. '<defs><clipPath id="cc-rmap-clip"><rect width="' . $W . '" height="' . $H . '"/></clipPath></defs>'
 		. '<g clip-path="url(#cc-rmap-clip)"><g class="cc-rmap__land">' . $under . '</g>' . $paths . '</g></svg>'
 		. $tags . $pins
+		. ( ! empty( cc_race_data()['map_icon']['file'] ) && is_readable( get_theme_file_path( 'assets/images/logos/' . sanitize_file_name( cc_race_data()['map_icon']['file'] ) ) )
+			? '<img class="cc-rmap__icon" src="' . esc_url( get_theme_file_uri( 'assets/images/logos/' . sanitize_file_name( cc_race_data()['map_icon']['file'] ) ) ) . '" alt="" style="' . $pct( $T( array( cc_race_data()['map_icon']['lat'], cc_race_data()['map_icon']['lon'] ) ) ) . '">' : '' )
 		. '<span class="cc-rmap__scale" style="width:' . round( $km10 / $W * 100, 2 ) . '%">10 km</span>'
 		. '<span class="cc-rmap__north" aria-hidden="true">N</span>'
 		. ( is_array( $land ) ? '<span class="cc-rmap__src">Contours every ' . (int) ( $land['step'] ?? 100 ) . ' m · terrain: AWS Terrain Tiles · map data © OpenStreetMap contributors</span>' : '' )
