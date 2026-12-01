@@ -327,6 +327,63 @@ function cc_story_country_at( $lat, $lon, $countries ) {
 	return '';
 }
 
+/** Sutherland–Hodgman: a closed ring clipped to a box [x0, y0, x1, y1]. */
+function cc_story_clip_ring( $pts, $box ) {
+	$edges = array(
+		array( 0, $box[0], 1 ), array( 0, $box[2], -1 ), array( 1, $box[1], 1 ), array( 1, $box[3], -1 ),
+	);
+	foreach ( $edges as $e ) {
+		list( $ax, $v, $dir ) = $e;
+		$in  = function ( $p ) use ( $ax, $v, $dir ) { return ( $p[ $ax ] - $v ) * $dir >= 0; };
+		$cut = function ( $a, $b ) use ( $ax, $v ) {
+			$t = ( $v - $a[ $ax ] ) / ( ( $b[ $ax ] - $a[ $ax ] ) ?: 1e-9 );
+			return array( $a[0] + ( $b[0] - $a[0] ) * $t, $a[1] + ( $b[1] - $a[1] ) * $t );
+		};
+		$out = array();
+		$n   = count( $pts );
+		for ( $i = 0; $i < $n; $i++ ) {
+			$cur  = $pts[ $i ];
+			$prev = $pts[ ( $i + $n - 1 ) % $n ];
+			if ( $in( $cur ) ) {
+				if ( ! $in( $prev ) ) {
+					$out[] = $cut( $prev, $cur );
+				}
+				$out[] = $cur;
+			} elseif ( $in( $prev ) ) {
+				$out[] = $cut( $prev, $cur );
+			}
+		}
+		$pts = $out;
+		if ( ! $pts ) {
+			break;
+		}
+	}
+	return $pts;
+}
+
+/** An open line split into the runs that fall inside a box (ends extended to the edge point outside). */
+function cc_story_clip_line( $pts, $box ) {
+	$runs = array();
+	$cur  = array();
+	$in   = function ( $p ) use ( $box ) { return $p[0] >= $box[0] && $p[0] <= $box[2] && $p[1] >= $box[1] && $p[1] <= $box[3]; };
+	foreach ( $pts as $i => $p ) {
+		if ( $in( $p ) ) {
+			if ( ! $cur && $i ) {
+				$cur[] = $pts[ $i - 1 ];
+			}
+			$cur[] = $p;
+		} elseif ( $cur ) {
+			$cur[]  = $p;
+			$runs[] = $cur;
+			$cur    = array();
+		}
+	}
+	if ( $cur ) {
+		$runs[] = $cur;
+	}
+	return $runs;
+}
+
 /** Douglas–Peucker on [x, y] points, tolerance in the same units. */
 function cc_story_simplify( $pts, $tol ) {
 	$n = count( $pts );
@@ -344,7 +401,9 @@ function cc_story_simplify( $pts, $tol ) {
 		$far = 0;
 		$fi  = 0;
 		for ( $i = $a + 1; $i < $b; $i++ ) {
-			$dist = abs( $dy * $pts[ $i ][0] - $dx * $pts[ $i ][1] + $pts[ $b ][0] * $pts[ $a ][1] - $pts[ $b ][1] * $pts[ $a ][0] ) / $len;
+			$dist = $len < 1e-6 // a closed ring: start and end are the same point
+				? hypot( $pts[ $i ][0] - $pts[ $a ][0], $pts[ $i ][1] - $pts[ $a ][1] )
+				: abs( $dy * $pts[ $i ][0] - $dx * $pts[ $i ][1] + $pts[ $b ][0] * $pts[ $a ][1] - $pts[ $b ][1] * $pts[ $a ][0] ) / $len;
 			if ( $dist > $far ) {
 				$far = $dist;
 				$fi  = $i;
@@ -424,13 +483,31 @@ add_shortcode( 'cc_story_route', function ( $atts ) {
 	$H  = (int) ceil( ( $hi_y - $lo_y ) * $s );
 	$P  = function ( $lon, $lat ) use ( $lo_x, $hi_y, $k, $s ) { return array( round( ( $lon - $lo_x ) * $k * $s, 1 ), round( ( $hi_y - $lat ) * $s, 1 ) ); };
 	$T  = function ( $q ) use ( $P ) { return $P( $q[1], $q[0] ); }; // route points are [lat, lon]
-	$ring_d = function ( $ring, $close = true ) use ( $P ) {
-		$d = '';
-		foreach ( $ring as $i => $q ) {
-			$t  = $P( $q[0], $q[1] );
-			$d .= ( $i ? 'L' : 'M' ) . $t[0] . ' ' . $t[1];
+	// Outlines are clipped to the frame (plus a margin) and smoothed below a pixel, so only what can be seen is sent.
+	$box    = array( -600, -600, $W + 600, $H + 600 ); // well past any edge the map can show
+	$ring_d = function ( $ring, $close = true ) use ( $P, $box ) {
+		$pts = array();
+		foreach ( $ring as $q ) {
+			$pts[] = $P( $q[0], $q[1] );
 		}
-		return $d . ( $close ? 'Z' : '' );
+		$xs = array_column( $pts, 0 );
+		$ys = array_column( $pts, 1 );
+		if ( ! $pts || max( $xs ) < $box[0] || min( $xs ) > $box[2] || max( $ys ) < $box[1] || min( $ys ) > $box[3] ) {
+			return '';
+		}
+		$parts = $close ? array( cc_story_clip_ring( $pts, $box ) ) : cc_story_clip_line( $pts, $box );
+		$d     = '';
+		foreach ( $parts as $part ) {
+			$part = cc_story_simplify( $part, .6 );
+			if ( count( $part ) < 2 ) {
+				continue;
+			}
+			foreach ( $part as $i => $t ) {
+				$d .= ( $i ? 'L' : 'M' ) . round( $t[0], 1 ) . ' ' . round( $t[1], 1 );
+			}
+			$d .= $close ? 'Z' : '';
+		}
+		return $d;
 	};
 	$inframe = function ( $lon, $lat ) use ( $lo_x, $hi_x, $lo_y, $hi_y ) { return $lon > $lo_x && $lon < $hi_x && $lat > $lo_y && $lat < $hi_y; };
 
@@ -438,18 +515,21 @@ add_shortcode( 'cc_story_route', function ( $atts ) {
 	$base = $labels = '';
 	foreach ( $geo['regions'] ?? array() as $r ) {
 		foreach ( $r['r'] as $ring ) {
-			$base .= '<path class="cc-smap__prov" d="' . $ring_d( $ring ) . '"/>';
+			$d     = $ring_d( $ring );
+			$base .= $d ? '<path class="cc-smap__prov" d="' . $d . '"/>' : '';
 		}
 	}
 	foreach ( $geo['rivers'] ?? array() as $r ) {
 		foreach ( $r['r'] as $ring ) {
-			$base .= '<path class="cc-smap__river" d="' . $ring_d( $ring, false ) . '"/>';
+			$d     = $ring_d( $ring, false );
+			$base .= $d ? '<path class="cc-smap__river" d="' . $d . '"/>' : '';
 		}
 	}
 	foreach ( $ctry as $c ) {
 		$f = in_array( $c['iso'], $focus, true );
 		foreach ( $c['r'] as $ring ) {
-			$base .= '<path class="cc-smap__ctry' . ( $f ? ' is-focus' : '' ) . '" d="' . $ring_d( $ring ) . '"/>';
+			$d     = $ring_d( $ring );
+			$base .= $d ? '<path class="cc-smap__ctry' . ( $f ? ' is-focus' : '' ) . '" d="' . $d . '"/>' : '';
 		}
 	}
 	foreach ( $geo['regions'] ?? array() as $r ) {
@@ -905,7 +985,8 @@ add_shortcode( 'cc_partners', function ( $atts ) {
 		} else {
 			foreach ( array( 'png', 'webp' ) as $ext ) {
 				if ( is_readable( get_theme_file_path( $dir . '.' . $ext ) ) ) {
-					$mark = '<img src="' . esc_url( get_theme_file_uri( $dir . '.' . $ext ) ) . '" alt="' . esc_attr( $name ) . '" loading="lazy">';
+					$sz   = @getimagesize( get_theme_file_path( $dir . '.' . $ext ) ); // phpcs:ignore
+					$mark = '<img src="' . esc_url( get_theme_file_uri( $dir . '.' . $ext ) ) . '" alt="' . esc_attr( $name ) . '"' . ( $sz ? ' width="' . (int) $sz[0] . '" height="' . (int) $sz[1] . '"' : '' ) . ' loading="lazy" decoding="async">';
 					break;
 				}
 			}

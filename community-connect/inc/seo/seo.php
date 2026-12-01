@@ -33,13 +33,16 @@ add_action( 'admin_init', function () {
 
 /* ---------- "Search & sharing" box on pages, posts, products and bikes ---------- */
 add_action( 'add_meta_boxes', function () {
-	foreach ( array( 'page', 'post', 'product', 'cc_bike' ) as $type ) {
+	foreach ( array( 'page', 'post', 'product', 'cc_bike', 'cc_project' ) as $type ) {
 		add_meta_box( 'cc-seo', 'Search & sharing', 'cc_seo_box', $type, 'side', 'low' );
 	}
 } );
 function cc_seo_box( $post ) {
 	wp_nonce_field( 'cc_seo', 'cc_seo_nonce' );
+	$t = (string) get_post_meta( $post->ID, '_cc_seo_title', true );
 	$d = (string) get_post_meta( $post->ID, '_cc_seo_desc', true );
+	echo '<p><label><b>Search title</b> (what Google shows as the headline, about 60 characters)<br><input type="text" name="cc_seo_title" class="widefat" maxlength="90" value="' . esc_attr( $t ) . '"></label></p>';
+	echo '<p class="description" style="margin-top:-6px">Empty: the page title. " – Community Connect" is added for you.</p>';
 	$i = (string) get_post_meta( $post->ID, '_cc_seo_image', true );
 	echo '<p><label><b>Description</b> (Google and link previews, about 150 characters)<br><textarea name="cc_seo_desc" rows="4" class="widefat" maxlength="300">' . esc_textarea( $d ) . '</textarea></label></p>';
 	echo '<p class="description" style="margin-top:-6px">Empty: the short description or the first lines of the page.</p>';
@@ -50,8 +53,26 @@ add_action( 'save_post', function ( $post_id ) {
 	if ( ! isset( $_POST['cc_seo_nonce'] ) || ! wp_verify_nonce( sanitize_key( $_POST['cc_seo_nonce'] ), 'cc_seo' ) || ! current_user_can( 'edit_post', $post_id ) ) {
 		return;
 	}
+	update_post_meta( $post_id, '_cc_seo_title', sanitize_text_field( wp_unslash( $_POST['cc_seo_title'] ?? '' ) ) );
 	update_post_meta( $post_id, '_cc_seo_desc', sanitize_textarea_field( wp_unslash( $_POST['cc_seo_desc'] ?? '' ) ) );
 	update_post_meta( $post_id, '_cc_seo_image', esc_url_raw( wp_unslash( $_POST['cc_seo_image'] ?? '' ) ) );
+} );
+
+/* The search fields can also be set over the REST API (by people who can edit the post). */
+add_action( 'init', function () {
+	foreach ( array( 'page', 'post', 'product', 'cc_bike', 'cc_project' ) as $type ) {
+		foreach ( array( '_cc_seo_title', '_cc_seo_desc', '_cc_seo_image' ) as $key ) {
+			register_post_meta( $type, $key, array( 'type' => 'string', 'single' => true, 'show_in_rest' => true, 'auth_callback' => function ( $allowed, $meta_key, $post_id ) { return current_user_can( 'edit_post', $post_id ); } ) );
+		}
+	}
+}, 20 );
+
+/* Search title: replaces the page title in the browser tab, Google and link previews. */
+add_filter( 'document_title_parts', function ( $parts ) {
+	if ( ! cc_seo_off() && is_singular() && ( $t = (string) get_post_meta( get_queried_object_id(), '_cc_seo_title', true ) ) ) {
+		$parts['title'] = $t;
+	}
+	return $parts;
 } );
 
 /* ---------- What a page says about itself ---------- */
@@ -185,7 +206,7 @@ add_action( 'wp_head', function () {
 		$url = get_term_link( get_queried_object() );
 	}
 	list( $img, $iw, $ih, $alt ) = cc_seo_image();
-	$type = is_singular( 'product' ) ? 'product' : ( is_singular( 'post' ) ? 'article' : 'website' );
+	$type = is_singular( 'product' ) ? 'product' : ( is_singular( array( 'post', 'cc_project' ) ) ? 'article' : 'website' );
 	$m    = array(
 		array( 'name', 'description', $desc ),
 		array( 'property', 'og:site_name', 'Community Connect' ),
@@ -204,6 +225,10 @@ add_action( 'wp_head', function () {
 	if ( $iw ) {
 		$m[] = array( 'property', 'og:image:width', (string) $iw );
 		$m[] = array( 'property', 'og:image:height', (string) $ih );
+	}
+	if ( 'article' === $type ) {
+		$m[] = array( 'property', 'article:published_time', get_the_date( 'c' ) );
+		$m[] = array( 'property', 'article:modified_time', get_the_modified_date( 'c' ) );
 	}
 	if ( 'product' === $type && function_exists( 'wc_get_product' ) && ( $p = wc_get_product( get_queried_object_id() ) ) && ! cc_seo_is_fund( $p ) ) {
 		$m[] = array( 'property', 'product:price:amount', (string) $p->get_price() );
@@ -265,7 +290,64 @@ function cc_seo_schema() {
 		}
 		$out[] = array( '@context' => 'https://schema.org', '@graph' => array( $prod, array( '@type' => 'BreadcrumbList', 'itemListElement' => $list ), $org ) );
 	}
+	if ( is_singular( 'cc_project' ) ) {
+		$out[] = cc_seo_story_schema( get_queried_object_id(), $org );
+	}
 	return $out;
+}
+
+/** A story: the article, its film, and where it sits (Home › Our Stories › title). */
+function cc_seo_story_schema( $id, $org ) {
+	$home  = home_url( '/' );
+	$url   = get_permalink( $id );
+	$title = get_the_title( $id );
+	$desc  = cc_seo_description();
+	$imgs  = array();
+	if ( $att = get_post_thumbnail_id( $id ) ) {
+		foreach ( array( 'full', 'large' ) as $size ) {
+			$src = wp_get_attachment_image_src( $att, $size );
+			if ( $src ) {
+				$imgs[] = array( '@type' => 'ImageObject', 'url' => $src[0], 'width' => $src[1], 'height' => $src[2] );
+				break;
+			}
+		}
+	}
+	$article = array(
+		'@type' => 'Article', '@id' => $url . '#article', 'headline' => $title, 'description' => $desc,
+		'url' => $url, 'mainEntityOfPage' => $url, 'inLanguage' => 'en-ZA',
+		'datePublished' => get_the_date( 'c', $id ), 'dateModified' => get_the_modified_date( 'c', $id ),
+		'author' => array( '@id' => $home . '#org' ), 'publisher' => array( '@id' => $home . '#org' ),
+	);
+	if ( $imgs ) {
+		$article['image'] = $imgs;
+	}
+	$kw = array_filter( array_map( 'trim', explode( ',', (string) get_post_meta( $id, '_cc_p_tags', true ) ) ) );
+	if ( $kw ) {
+		$article['keywords'] = implode( ', ', $kw );
+	}
+	$graph = array( $article );
+	$film  = (string) get_post_meta( $id, '_cc_p_film', true );
+	$v     = $film && function_exists( 'cc_project_video' ) ? cc_project_video( $film ) : null;
+	if ( $v && ! empty( $v['watch'] ) ) {
+		$fdate = (string) get_post_meta( $id, '_cc_p_film_date', true );
+		$name  = (string) get_post_meta( $id, '_cc_p_film_title', true );
+		$video = array(
+			'@type' => 'VideoObject', '@id' => $url . '#film', 'name' => $name ?: $title, 'description' => $desc,
+			'thumbnailUrl' => array_values( array_filter( array( $v['thumb'], $imgs ? $imgs[0]['url'] : '' ) ) ),
+			'uploadDate' => $fdate ? $fdate . 'T12:00:00+02:00' : get_the_date( 'c', $id ),
+			'embedUrl' => preg_replace( '/\?.*$/', '', $v['embed'] ),
+			'publisher' => array( '@id' => $home . '#org' ),
+		);
+		$graph[]                     = $video;
+		$graph[0]['video']           = array( '@id' => $url . '#film' );
+	}
+	$graph[] = array( '@type' => 'BreadcrumbList', 'itemListElement' => array(
+		array( '@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => $home ),
+		array( '@type' => 'ListItem', 'position' => 2, 'name' => 'Our Stories', 'item' => get_post_type_archive_link( 'cc_project' ) ),
+		array( '@type' => 'ListItem', 'position' => 3, 'name' => $title, 'item' => $url ),
+	) );
+	$graph[] = $org;
+	return array( '@context' => 'https://schema.org', '@graph' => $graph );
 }
 
 /** Our own dated group rides (FAR Inverted and the like) as events. Other organisers' races are left to them. */

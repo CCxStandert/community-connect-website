@@ -30,6 +30,7 @@ function cc_project_fields() {
 		'credits'    => array( 'Credits', 'textarea', 'One per line, "Label: Name", e.g. "Photos: Julian Robinet". Shown in the strip under the title.' ),
 		'film'       => array( 'Main film', 'url', 'YouTube, Vimeo or Bunny Stream link (or an .mp4). Plays on the page; nothing loads until someone presses play.' ),
 		'film_title' => array( 'Film heading', 'text', 'Default: "The film"' ),
+		'film_date'  => array( 'Film released', 'date', 'When the film went online (for Google video results). Empty: the date this story was published.' ),
 		'hero_video' => array( 'Cover video (.mp4)', 'url', 'Optional short silent loop that plays behind the title instead of the cover photo.' ),
 		'hero_url'   => array( 'Cover photo URL', 'url', 'Only if no featured image is set.' ),
 		'tagline'    => array( 'Cover line', 'text', 'Build look only: the pink serif line under the title, e.g. ": cute and dirty"' ),
@@ -105,7 +106,7 @@ function cc_project_box( $post ) {
 		} elseif ( 'textarea' === $f[1] ) {
 			printf( '<textarea id="cc_p_%1$s" name="%2$s" rows="4" class="large-text">%3$s</textarea>', esc_attr( $k ), esc_attr( $name ), esc_textarea( $v ) );
 		} else {
-			printf( '<input id="cc_p_%1$s" type="%2$s" name="%3$s" value="%4$s" class="regular-text" style="width:100%%">', esc_attr( $k ), 'url' === $f[1] ? 'url' : 'text', esc_attr( $name ), esc_attr( $v ) );
+			printf( '<input id="cc_p_%1$s" type="%2$s" name="%3$s" value="%4$s" class="regular-text" style="width:100%%">', esc_attr( $k ), in_array( $f[1], array( 'url', 'date' ), true ) ? $f[1] : 'text', esc_attr( $name ), esc_attr( $v ) );
 		}
 		if ( 'select' !== $f[1] && ! empty( $f[2] ) ) {
 			echo '<p class="description">' . esc_html( $f[2] ) . '</p>';
@@ -196,7 +197,7 @@ function cc_project_player( $url, $poster = '', $label = 'Play the film' ) {
 	return sprintf(
 		'<div class="cc-player" data-embed="%1$s">%2$s<button type="button" class="cc-player__play" aria-label="%3$s"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><span>%3$s</span></button></div>',
 		esc_url( $v['embed'] ),
-		$poster ? '<img src="' . esc_url( $poster ) . '" alt="" loading="lazy" decoding="async">' : '',
+		$poster ? '<img src="' . esc_url( $poster ) . '" alt="' . esc_attr( 'Play the film' === $label ? 'Film still' : $label ) . '" width="1280" height="720" loading="lazy" decoding="async">' : '',
 		esc_html( $label )
 	);
 }
@@ -297,7 +298,9 @@ add_shortcode( 'cc_project_hero', function () {
 	$vid   = cc_project_get( $id, 'hero_video' );
 	$media = $vid
 		? '<video class="cc-phero__media" autoplay muted loop playsinline preload="metadata"' . ( $cover ? ' poster="' . esc_url( $cover ) . '"' : '' ) . ' src="' . esc_url( $vid ) . '"></video>'
-		: ( $cover ? '<img class="cc-phero__media" src="' . esc_url( $cover ) . '" alt="" fetchpriority="high"' . ( $fs ? ' style="' . esc_attr( $fs ) . '"' : '' ) . '>' : '' );
+		: ( has_post_thumbnail( $id )
+			? wp_get_attachment_image( get_post_thumbnail_id( $id ), 'full', false, array( 'class' => 'cc-phero__media', 'fetchpriority' => 'high', 'loading' => 'eager', 'decoding' => 'async', 'sizes' => '100vw', 'alt' => trim( (string) get_post_meta( get_post_thumbnail_id( $id ), '_wp_attachment_image_alt', true ) ) ?: get_the_title( $id ) ) )
+			: ( $cover ? '<img class="cc-phero__media" src="' . esc_url( $cover ) . '" alt="' . esc_attr( get_the_title( $id ) ) . '" fetchpriority="high"' . ( $fs ? ' style="' . esc_attr( $fs ) . '"' : '' ) . '>' : '' ) );
 	$intro = has_excerpt( $id ) ? '<p class="cc-phero__intro">' . esc_html( get_the_excerpt( $id ) ) . '</p>' : '';
 	$out   = '<header class="cc-phero cc-phero--' . esc_attr( $look ) . '">';
 	if ( 'build' === $look ) {

@@ -121,3 +121,10 @@ add_action( 'wp_head', function () {
 	$type = preg_match( '/\.(jpe?g|png|webp|avif)$/i', $url, $e ) ? 'image/' . str_replace( 'jpg', 'jpeg', strtolower( $e[1] ) ) : '';
 	printf( '<link rel="preload" as="image" href="%s"%s fetchpriority="high">' . "\n", esc_url( $url ), $type ? ' type="' . esc_attr( $type ) . '"' : '' );
 }, 1 );
+
+/* Speed: no emoji script and styles; every browser draws emoji itself now. */
+remove_action( 'wp_head', 'print_emoji_detection_script', 7 );
+remove_action( 'wp_print_styles', 'print_emoji_styles' );
+remove_action( 'admin_print_scripts', 'print_emoji_detection_script' );
+remove_action( 'admin_print_styles', 'print_emoji_styles' );
+add_filter( 'emoji_svg_url', '__return_false' );
