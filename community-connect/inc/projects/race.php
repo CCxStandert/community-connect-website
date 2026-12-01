@@ -17,6 +17,15 @@
 defined( 'ABSPATH' ) || exit;
 
 add_action( 'init', function () {
+	// The landscape under the route map: contours, water, rivers and roads, in lat/lon (built in the browser from open terrain and OpenStreetMap data).
+	register_post_meta( 'cc_project', '_cc_p_land', array(
+		'type'          => 'string',
+		'single'        => true,
+		'show_in_rest'  => true,
+		'auth_callback' => function ( $allowed, $key, $post_id ) {
+			return current_user_can( 'edit_post', $post_id );
+		},
+	) );
 	register_post_meta( 'cc_project', '_cc_p_race', array(
 		'type'          => 'string',
 		'single'        => true,
@@ -97,36 +106,98 @@ add_shortcode( 'cc_race_map', function () {
 	$T     = function ( $q ) use ( $k, $s, $x0, $y1, $W, $pad ) {
 		return array( round( ( $q[1] - $x0 ) * $k * $s + $W * $pad, 1 ), round( ( $y1 - $q[0] ) * $s + $W * $pad * .8, 1 ) );
 	};
-	$paths = '';
-	foreach ( $routes as $i => $r ) {
+	$D     = function ( $line, $tol = .6, $close = false ) use ( $T ) {
 		$d = '';
-		foreach ( cc_story_simplify( array_map( $T, $r['line'] ), 1.2 ) as $j => $t ) {
+		foreach ( cc_story_simplify( array_map( $T, $line ), $tol ) as $j => $t ) {
 			$d .= ( $j ? 'L' : 'M' ) . $t[0] . ' ' . $t[1];
 		}
-		$paths .= '<path class="cc-rmap__r cc-rmap__r--' . $i . '" data-route="' . esc_attr( $r['key'] ?? $i ) . '" d="' . $d . '"/>';
+		return $d . ( $close ? 'Z' : '' );
+	};
+	$pct   = function ( $t ) use ( $W, $H ) {
+		return 'left:' . round( $t[0] / $W * 100, 2 ) . '%;top:' . round( $t[1] / $H * 100, 2 ) . '%';
+	};
+
+	// Landscape: contours every step (an index line every 500 m), water, rivers, main roads.
+	$land  = json_decode( (string) get_post_meta( get_the_ID(), '_cc_p_land', true ), true );
+	$under = '';
+	$tags  = '';
+	if ( is_array( $land ) ) {
+		$minor = '';
+		$major = '';
+		foreach ( $land['contours'] ?? array() as $c ) {
+			$d = '';
+			foreach ( $c['l'] as $l ) {
+				$d .= $D( $l, .5 );
+			}
+			if ( 0 === ( (int) $c['e'] ) % 500 ) {
+				$major .= $d;
+			} else {
+				$minor .= $d;
+			}
+		}
+		$under .= '<path class="cc-rmap__c" d="' . $minor . '"/><path class="cc-rmap__c is-idx" d="' . $major . '"/>';
+		$rd = '';
+		$best = array();
+		foreach ( $land['roads'] ?? array() as $r ) {
+			$rd .= $D( $r['l'] );
+			$ref = trim( explode( ';', (string) ( $r['r'] ?? '' ) )[0] );
+			if ( '' !== $ref && ( ! isset( $best[ $ref ] ) || count( $r['l'] ) > count( $best[ $ref ] ) ) ) {
+				$best[ $ref ] = $r['l'];
+			}
+		}
+		$under .= '<path class="cc-rmap__road" d="' . $rd . '"/>';
+		$rv = '';
+		foreach ( $land['rivers'] ?? array() as $l ) {
+			$rv .= $D( $l );
+		}
+		$under .= '<path class="cc-rmap__river" d="' . $rv . '"/>';
+		$wt = '';
+		foreach ( $land['water'] ?? array() as $w ) {
+			$wt .= $D( $w['l'] ?? $w, .4, true );
+			if ( ! empty( $w['n'] ) && ( $w['a'] ?? 0 ) > 300 ) {
+				$tags .= '<span class="cc-rmap__name is-water" style="' . $pct( $T( $w['c'] ) ) . '">' . esc_html( $w['n'] ) . '</span>';
+			}
+		}
+		$under .= '<path class="cc-rmap__water" d="' . $wt . '"/>';
+		foreach ( $best as $ref => $l ) {
+			$p = $T( $l[ (int) floor( count( $l ) / 2 ) ] );
+			if ( $p[0] > 40 && $p[0] < $W - 40 && $p[1] > 30 && $p[1] < $H - 30 ) {
+				$tags .= '<span class="cc-rmap__ref" style="' . $pct( $p ) . '">' . esc_html( $ref ) . '</span>';
+			}
+		}
 	}
-	$marks = '';
+
+	$paths = '';
+	foreach ( $routes as $i => $r ) {
+		$paths .= '<path class="cc-rmap__r cc-rmap__r--' . $i . '" data-route="' . esc_attr( $r['key'] ?? $i ) . '" d="' . $D( $r['line'], 1 ) . '"/>';
+	}
+
+	// Places: start and finish get a marker and a pill, towns a dot, areas just a name.
+	$pins = '';
 	foreach ( cc_race_data()['places'] ?? array() as $pl ) {
-		$t      = $T( array( $pl['lat'], $pl['lon'] ) );
-		$anchor = $pl['anchor'] ?? ( $t[0] > $W * .7 ? 'end' : 'start' );
-		$dx     = 'end' === $anchor ? -12 : 12;
-		$shape  = empty( $pl['kind'] ) ? '<circle cx="' . $t[0] . '" cy="' . $t[1] . '" r="5" class="cc-rmap__dot"/>'
-			: ( 'finish' === $pl['kind'] ? '<path class="cc-rmap__fin" d="M' . ( $t[0] - 7 ) . ' ' . ( $t[1] + 6 ) . 'L' . $t[0] . ' ' . ( $t[1] - 7 ) . 'L' . ( $t[0] + 7 ) . ' ' . ( $t[1] + 6 ) . 'Z"/>'
-				: '<rect class="cc-rmap__start" x="' . ( $t[0] - 6 ) . '" y="' . ( $t[1] - 6 ) . '" width="12" height="12"/>' );
-		$dy     = (float) ( $pl['dy'] ?? 0 );
-		$marks .= $shape . '<text x="' . ( $t[0] + $dx ) . '" y="' . ( $t[1] + 4 + $dy ) . '" text-anchor="' . $anchor . '" class="cc-rmap__lbl">' . esc_html( strtoupper( $pl['name'] ) ) . '</text>'
-			. ( ! empty( $pl['note'] ) ? '<text x="' . ( $t[0] + $dx ) . '" y="' . ( $t[1] + 18 + $dy ) . '" text-anchor="' . $anchor . '" class="cc-rmap__sub">' . esc_html( $pl['note'] ) . '</text>' : '' );
+		$t    = $T( array( $pl['lat'], $pl['lon'] ) );
+		$kind = $pl['kind'] ?? 'town';
+		if ( 'area' === $kind ) {
+			$pins .= '<span class="cc-rmap__name is-area" style="' . $pct( $t ) . '">' . esc_html( $pl['name'] ) . '</span>';
+			continue;
+		}
+		$end   = 'end' === ( $pl['anchor'] ?? ( $t[0] > $W * .7 ? 'end' : 'start' ) );
+		$pins .= '<span class="cc-rmap__pin is-' . esc_attr( $kind ) . ( $end ? ' is-end' : '' ) . '" style="' . $pct( $t ) . '"><i aria-hidden="true"></i>'
+			. '<span class="cc-rmap__tag">' . esc_html( $pl['name'] ) . ( ! empty( $pl['note'] ) ? '<small>' . esc_html( $pl['note'] ) . '</small>' : '' ) . '</span></span>';
 	}
-	$km10 = 10 / 111.32 * $s; // 10 km in px
+	$km10 = 10 / 111.32 * $s;
 	$key  = '';
 	foreach ( $routes as $i => $r ) {
-		$key .= '<li><button type="button" data-route="' . esc_attr( $r['key'] ?? $i ) . '"><svg viewBox="0 0 28 8" aria-hidden="true"><path class="cc-rmap__r cc-rmap__r--' . $i . '" d="M1 4H27"/></svg><b>' . esc_html( $r['km'] ) . ' km</b> <span>' . esc_html( $r['name'] ) . '</span></button></li>';
+		$key .= '<li><button type="button" data-route="' . esc_attr( $r['key'] ?? $i ) . '"><svg viewBox="0 0 40 8" aria-hidden="true"><path class="cc-rmap__r cc-rmap__r--' . $i . '" d="M1 4H39"/></svg><b>' . esc_html( $r['km'] ) . ' km</b><span>' . esc_html( $r['name'] ) . '</span></button></li>';
 	}
-	return '<figure class="cc-rmap"><svg viewBox="0 0 ' . $W . ' ' . $H . '" role="img" aria-label="' . esc_attr( cc_race_data()['map_label'] ?? 'Map of the routes' ) . '">'
-		. $paths . $marks
-		. '<g class="cc-rmap__scale" transform="translate(24 ' . ( $H - 26 ) . ')"><path d="M0 0H' . round( $km10, 1 ) . '"/><text x="0" y="-8">0 — 10 KM</text></g>'
-		. '<text x="' . ( $W - 24 ) . '" y="30" text-anchor="end" class="cc-rmap__lbl">N ↑</text>'
-		. '</svg><figcaption><ul class="cc-rmap__key">' . $key . '</ul></figcaption></figure>';
+	return '<figure class="cc-rmap"><div class="cc-rmap__stage"><svg viewBox="0 0 ' . $W . ' ' . $H . '" role="img" aria-label="' . esc_attr( cc_race_data()['map_label'] ?? 'Map of the routes' ) . '">'
+		. '<defs><clipPath id="cc-rmap-clip"><rect width="' . $W . '" height="' . $H . '"/></clipPath></defs>'
+		. '<g clip-path="url(#cc-rmap-clip)"><g class="cc-rmap__land">' . $under . '</g>' . $paths . '</g></svg>'
+		. $tags . $pins
+		. '<span class="cc-rmap__scale" style="width:' . round( $km10 / $W * 100, 2 ) . '%">10 km</span>'
+		. '<span class="cc-rmap__north" aria-hidden="true">N</span>'
+		. ( is_array( $land ) ? '<span class="cc-rmap__src">Contours every ' . (int) ( $land['step'] ?? 100 ) . ' m · terrain: AWS Terrain Tiles · map data © OpenStreetMap contributors</span>' : '' )
+		. '</div><figcaption><ul class="cc-rmap__key">' . $key . '</ul></figcaption></figure>';
 } );
 
 /* ---------- [cc_race_routes] ---------- */
