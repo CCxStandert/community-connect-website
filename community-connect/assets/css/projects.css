@@ -127,6 +127,20 @@
 .cc-pbody .wp-block-image img { display: block; width: 100%; height: auto; }
 .cc-pbody figcaption { margin-top: 8px; font: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); text-align: left; }
 .cc-pbody .wp-block-gallery { gap: 8px; }
+.cc-pbody > .cc-tall { max-width: 1280px; margin: 28px auto; padding-inline: 16px; box-sizing: border-box; display: grid; grid-template-columns: 43fr 57fr; gap: 8px; }
+.cc-tall > .wp-block-column { min-width: 0; }
+.cc-tall .wp-block-image { margin: 0; }
+.cc-tall .wp-block-image img { width: 100%; height: auto; display: block; }
+.cc-tall > .wp-block-column:last-child { display: grid; grid-template-rows: 1fr 1fr; gap: 8px; }
+.cc-tall > .wp-block-column:last-child .wp-block-image { position: relative; }
+.cc-tall > .wp-block-column:last-child img { position: absolute; inset: 0; height: 100%; object-fit: cover; }
+@media (max-width: 599px) {
+	.cc-pbody > .cc-tall { grid-template-columns: 1fr; }
+	.cc-tall > .wp-block-column:last-child { display: flex; flex-direction: column; }
+	.cc-tall > .wp-block-column:last-child .wp-block-image { position: static; }
+	.cc-tall > .wp-block-column:last-child img { position: static; height: auto; }
+}
+@media (min-width: 980px) { .cc-pbody > .cc-tall { padding-inline: 40px; } }
 .cc-pbody .wp-block-gallery figcaption { color: #fff; }
 .cc-pbody .wp-block-video video { width: 100%; display: block; }
 .cc-pquote, .cc-pbody > .wp-block-quote { margin-top: 36px; margin-bottom: 36px; border: 0; padding-left: 16px; }
@@ -240,6 +254,8 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 @media (min-width: 980px) { .cc-proj--story .cc-pbody > p { font-size: 21px; } }
 .cc-proj--story .cc-pbody > h2 { max-width: 1200px; margin-top: 72px; padding-top: 16px; border-top: var(--hair); font: 800 clamp(36px, 6vw, 80px)/.95 var(--sans); letter-spacing: -.05em; }
 .cc-proj--story .cc-pbody > .wp-block-image, .cc-proj--story .cc-pbody > .wp-block-gallery { max-width: 960px; margin: 36px auto; }
+.cc-proj--story .cc-pbody > .cc-tall { max-width: 960px; margin: 36px auto; gap: 12px; }
+.cc-proj--story .cc-tall > .wp-block-column:last-child { gap: 12px; }
 @media (min-width: 1720px) { .cc-proj--story .cc-pbody > .wp-block-image.alignwide, .cc-proj--story .cc-pbody > .wp-block-gallery.alignwide { max-width: 1280px; } }
 .cc-proj--story .cc-pbody > .wp-block-image.alignfull { max-width: none; padding-inline: 0; margin: 56px 0; }
 .cc-proj--story .cc-pbody > .alignfull figcaption { padding-inline: 16px; }
