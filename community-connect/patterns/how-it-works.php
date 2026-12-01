@@ -22,39 +22,47 @@
 <!-- /wp:paragraph --><!-- wp:heading {"level":3} -->
 <h3 class="wp-block-heading">Pick a bike</h3>
 <!-- /wp:heading --><!-- wp:paragraph -->
-<p>Open a bike, tap your first and last day and send the request. Racing? Pick the event.</p>
+<p>Select a bike and the dates you’d like to use it. Click request.</p>
+<!-- /wp:paragraph --><!-- wp:paragraph -->
+<p><strong>Going to use it for a race? Please select the event.</strong></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:group --><!-- wp:group {"style":{"spacing":{"blockGap":"0"}},"layout":{"type":"default"}} -->
 <div class="wp-block-group"><!-- wp:paragraph {"className":"mono"} -->
-<p class="mono">02 / Yes</p>
+<p class="mono">02 / OK</p>
 <!-- /wp:paragraph --><!-- wp:heading {"level":3} -->
-<h3 class="wp-block-heading">We say yes</h3>
+<h3 class="wp-block-heading">Get the OK</h3>
 <!-- /wp:heading --><!-- wp:paragraph -->
-<p>We check who has the bike before you. You get a yes with the handoff, or other dates or bikes.</p>
+<p>We make sure everything’s going to work out. If not, we’ll recommend another bike or different dates.</p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:group --><!-- wp:group {"style":{"spacing":{"blockGap":"0"}},"layout":{"type":"default"}} -->
 <div class="wp-block-group"><!-- wp:paragraph {"className":"mono"} -->
-<p class="mono">03 / Handoff</p>
+<p class="mono">03 / Collect</p>
 <!-- /wp:paragraph --><!-- wp:heading {"level":3} -->
-<h3 class="wp-block-heading">Meet the last rider</h3>
+<h3 class="wp-block-heading">Collect the bike</h3>
 <!-- /wp:heading --><!-- wp:paragraph -->
-<p>Collect from the rider before you, or from the crew. Check the bike together and flag anything off.</p>
+<p>We’ll let you know the collection details, either from the last rider or one of the crew.</p>
+<!-- /wp:paragraph --><!-- wp:paragraph -->
+<p><strong>During handover check for any damage and flag it immediately.</strong></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:group --><!-- wp:group {"style":{"spacing":{"blockGap":"0"}},"layout":{"type":"default"}} -->
 <div class="wp-block-group"><!-- wp:paragraph {"className":"mono"} -->
 <p class="mono">04 / Ride</p>
 <!-- /wp:paragraph --><!-- wp:heading {"level":3} -->
-<h3 class="wp-block-heading">Ride</h3>
+<h3 class="wp-block-heading">Go ride</h3>
 <!-- /wp:heading --><!-- wp:paragraph -->
-<p>It’s yours for those dates. Something feels off? Message us early.</p>
+<p>Get out there and have fun.</p>
+<!-- /wp:paragraph --><!-- wp:paragraph -->
+<p>If anything feels off, let us know sooner than later.</p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:group --><!-- wp:group {"style":{"spacing":{"blockGap":"0"}},"layout":{"type":"default"}} -->
 <div class="wp-block-group"><!-- wp:paragraph {"className":"mono"} -->
-<p class="mono">05 / Return</p>
+<p class="mono">05 / Clean</p>
 <!-- /wp:paragraph --><!-- wp:heading {"level":3} -->
-<h3 class="wp-block-heading">Bring it back clean</h3>
+<h3 class="wp-block-heading">Keep it clean</h3>
 <!-- /wp:heading --><!-- wp:paragraph -->
-<p>Same condition you got it in. A dirty bike means you cover a wash &amp; lube.</p>
+<p>A fast bike is a clean bike. Return it in the same condition you received it.</p>
+<!-- /wp:paragraph --><!-- wp:paragraph -->
+<p><strong>A dirty bike means you cover a wash &amp; lube.</strong></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:group --><!-- wp:group {"style":{"spacing":{"blockGap":"0"}},"layout":{"type":"default"}} -->
 <div class="wp-block-group"><!-- wp:paragraph {"className":"mono"} -->
@@ -62,7 +70,9 @@
 <!-- /wp:paragraph --><!-- wp:heading {"level":3} -->
 <h3 class="wp-block-heading">Pass it on</h3>
 <!-- /wp:heading --><!-- wp:paragraph -->
-<p>Hand it over, share what the bike let you do, and come back for another one.</p>
+<p>We’ll figure out the details of the handover.</p>
+<!-- /wp:paragraph --><!-- wp:paragraph -->
+<p>Tell us about your experience, the highs, the lows and which bike you want next.</p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:group --></div>
 <!-- /wp:group --><!-- wp:paragraph {"className":"cc-cycle-back max"} -->

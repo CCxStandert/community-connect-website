@@ -317,14 +317,14 @@ if (API && !LIVE) {
 
 /* ---- how it works: the loop + step cards ---- */
 const STEPS = [
-  ['Pick a bike', 'Find one in your size that’s free on your dates.', 'Open a bike, tap your first and last day and send the request. Racing? Pick the event.'],
-  ['We say yes', 'Usually within a couple of days, by email.', 'We check who has the bike before you. You get a yes with the handoff, or other dates or bikes.'],
-  ['Meet the last rider', 'We connect you on WhatsApp.', 'Collect from the rider before you, or from the crew. Check the bike together and flag anything off.'],
-  ['Ride', 'Race, explore, commute, go bikepacking.', 'It’s yours for those dates. Something feels off? Message us early.'],
-  ['Bring it back clean', 'Washed, chain lubed, on time.', 'Same condition you got it in. A dirty bike means you cover a wash & lube.'],
-  ['Pass it on', 'The next rider is waiting.', 'Hand it over, share what the bike let you do, and come back for another one.']
+  ['Pick a bike', 'Select a bike and the dates you’d like to use it.', 'Select a bike and the dates you’d like to use it. Click request. Going to use it for a race? Please select the event.'],
+  ['Get the OK', 'We make sure everything’s going to work out.', 'We make sure everything’s going to work out. If not, we’ll recommend another bike or different dates.'],
+  ['Collect the bike', 'From the last rider or one of the crew.', 'We’ll let you know the collection details, either from the last rider or one of the crew. During handover check for any damage and flag it immediately.'],
+  ['Go ride', 'Get out there and have fun.', 'Get out there and have fun. If anything feels off, let us know sooner than later.'],
+  ['Keep it clean', 'A fast bike is a clean bike.', 'A fast bike is a clean bike. Return it in the same condition you received it. A dirty bike means you cover a wash & lube.'],
+  ['Pass it on', 'We’ll figure out the details of the handover.', 'We’ll figure out the details of the handover. Tell us about your experience, the highs, the lows and which bike you want next.']
 ];
-const NAMES = ['Pick', 'Yes', 'Handoff', 'Ride', 'Return', 'Pass on'];
+const NAMES = ['Pick', 'OK', 'Collect', 'Ride', 'Clean', 'Pass on'];
 const stepsBox = $('how-steps');
 // Step cards written on the page (e.g. in the theme's editor) win: the loop takes its words from them.
 const cards = stepsBox ? [...stepsBox.children].filter((c) => c.querySelector('h3')) : [];

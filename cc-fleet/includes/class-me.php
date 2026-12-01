@@ -19,7 +19,7 @@ class CC_Fleet_Me {
 
 	const COOKIE    = 'cc_rides';
 	const PAGE_SLUG = 'my-rides';
-	/** Bump when the borrowing agreement changes, so everyone ticks it again. */
+	/** Bump when the sharing agreement changes, so everyone ticks it again. */
 	const AGREEMENT = '2026-11b'; // b: consent now includes sharing first name + WhatsApp with the rider before/after.
 
 	public static function init() {
@@ -148,7 +148,7 @@ class CC_Fleet_Me {
 		}
 	}
 
-	/** True when this rider has already accepted the current borrowing agreement. */
+	/** True when this rider has already accepted the current sharing agreement. */
 	public static function agreed( $rider ) {
 		return $rider && self::AGREEMENT === (string) ( $rider->agreed_version ?? '' );
 	}

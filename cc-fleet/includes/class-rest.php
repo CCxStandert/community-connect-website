@@ -219,7 +219,7 @@ class CC_Fleet_Rest {
 		$me    = class_exists( 'CC_Fleet_Me' ) ? CC_Fleet_Me::current() : null;
 		$known = $me && 0 === strcasecmp( trim( (string) $me->email ), trim( (string) ( $p['email'] ?? '' ) ) ) && CC_Fleet_Me::agreed( $me );
 		if ( empty( $p['agree'] ) && ! $known ) {
-			$errors['agree'] = 'Please accept the borrowing agreement.';
+			$errors['agree'] = 'Please accept the sharing agreement.';
 		}
 		if ( empty( $p['consent'] ) && ! $known ) {
 			$errors['consent'] = 'We need to store your details to arrange the loan.';

@@ -209,7 +209,7 @@ class CC_Fleet_Frontend {
 			<label class="cc-field cc-field--wide"><span>The plan <span class="cc-req" aria-hidden="true">*</span></span><textarea name="plan" rows="3" placeholder="Gravel ride, bikepacking trip, a Tuesday loop…" required aria-required="true"></textarea></label>
 			<p class="cc-error" data-cc-error="plan" hidden></p>
 			<div class="cc-agree-box" data-cc-agree-box>
-			<label class="cc-check"><input type="checkbox" name="agree" value="1" required aria-required="true"> <span>I'll look after the bike and accept the <?php $ag = CC_Fleet_Landing::agreement_url(); echo $ag ? '<a href="' . esc_url( $ag ) . '" target="_blank" rel="noopener">borrowing agreement</a>' : 'borrowing agreement'; ?>. <span class="cc-req" aria-hidden="true">*</span></span></label>
+			<label class="cc-check"><input type="checkbox" name="agree" value="1" required aria-required="true"> <span>I'll look after the bike and accept the <?php $ag = CC_Fleet_Landing::agreement_url(); echo $ag ? '<a href="' . esc_url( $ag ) . '" target="_blank" rel="noopener">sharing agreement</a>' : 'sharing agreement'; ?>. <span class="cc-req" aria-hidden="true">*</span></span></label>
 			<p class="cc-error" data-cc-error="agree" hidden></p>
 			<label class="cc-check"><input type="checkbox" name="consent" value="1" required aria-required="true"> <span>Community Connect may store my details to arrange this and future loans, and share my first name and WhatsApp number with the rider I hand the bike to or get it from<?php echo $s['privacy_url'] ? ' (<a href="' . esc_url( $s['privacy_url'] ) . '" target="_blank" rel="noopener">privacy</a>)' : ''; ?>. <span class="cc-req" aria-hidden="true">*</span></span></label>
 			<p class="cc-error" data-cc-error="consent" hidden></p>
@@ -357,7 +357,7 @@ class CC_Fleet_Frontend {
 			<?php endif; ?>
 			<div class="cc-free">
 				<p class="cc-free__t">Free to borrow</p>
-				<p class="cc-free__s">No fees, no deposit · usually up to <?php echo (int) self::usual_days(); ?> days · <a href="<?php echo esc_url( CC_Fleet_Landing::agreement_url() ?: home_url( '/#agreement' ) ); ?>">borrowing agreement</a> applies</p>
+				<p class="cc-free__s">No fees, no deposit · usually up to <?php echo (int) self::usual_days(); ?> days · <a href="<?php echo esc_url( CC_Fleet_Landing::agreement_url() ?: home_url( '/#agreement' ) ); ?>">sharing agreement</a> applies</p>
 				<?php if ( $open ) : ?><a class="cc-free__btn" href="#request">Check dates</a><?php endif; ?>
 			</div>
 			<div class="cc-bike__hrow"><h2 class="cc-bike__h">Size <span><?php echo esc_html( $b['size'] ); ?></span></h2><a class="cc-bike__fit" href="<?php echo esc_url( home_url( '/#fleet' ) ); ?>">What’s my size?</a></div>

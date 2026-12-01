@@ -1,9 +1,9 @@
 <?php
 /**
- * Title: Home: the deal (borrowing agreement)
+ * Title: Home: the deal (sharing agreement)
  * Slug: community-connect/deal
  * Categories: community-connect
- * Description: The deal and the borrowing agreement in one: who pays (the game and We cover / You cover), then the rest of the agreement as fold-outs. Riders accept this text with every request.
+ * Description: The deal and the sharing agreement in one: who pays (the game and We cover / You cover), then the rest of the agreement as fold-outs. Riders accept this text with every request.
  */
 ?>
 <!-- wp:group {"className":"sect","align":"full","style":{"spacing":{"blockGap":"0"}},"layout":{"type":"default"}} -->
@@ -11,7 +11,7 @@
 <div class="wp-block-group in max"><!-- wp:heading {"className":"h","anchor":"deal"} -->
 <h2 class="wp-block-heading h" id="deal">The deal, between friends</h2>
 <!-- /wp:heading --><!-- wp:paragraph {"className":"sub"} -->
-<p class="sub">We keep the bikes in shape. You bring them back the way you got them. Not legal small print: this is our borrowing agreement, and you accept it with every request.</p>
+<p class="sub">We keep the bikes in shape. You bring them back the way you got them. Not legal small print: this is our sharing agreement, and you accept it with every request.</p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:group --><!-- wp:group {"className":"deal max","style":{"spacing":{"blockGap":"0"}},"layout":{"type":"default"}} -->
 <div class="wp-block-group deal max"><!-- wp:shortcode -->
@@ -35,11 +35,11 @@
 <!-- wp:details {"anchor":"ag-you-cover"} -->
 <details class="wp-block-details" id="ag-you-cover"><summary>What you cover</summary><!-- wp:list -->
 <ul class="wp-block-list"><!-- wp:list-item -->
-<li><strong>A wash &amp; lube or a service</strong> if the bike comes back muddy, dry-chained or neglected. The next person deserves a bike that's ready to go.</li>
+<li><strong>A wash &amp; lube, or a service</strong> if the bike comes back dirty, dry-chained or neglected. The next person deserves a bike that's ready to go.</li>
 <!-- /wp:list-item --><!-- wp:list-item -->
 <li><strong>Repairs from reckless riding</strong>, crashing while messing around, or using the bike for something it isn't made for.</li>
 <!-- /wp:list-item --><!-- wp:list-item -->
-<li><strong>Damage while racing</strong>, crashes included. You tick this when you ask for a bike for a race.</li>
+<li><strong>Damage while racing</strong>, crashes included. You agree to this when you use a bike for a race.</li>
 <!-- /wp:list-item --><!-- wp:list-item -->
 <li><strong>Telling us early</strong>, and flagging damage at the handover.</li>
 <!-- /wp:list-item --></ul>

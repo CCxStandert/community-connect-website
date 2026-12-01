@@ -160,7 +160,7 @@
 			if (signedIn && d.agreed && agreeBox && agreed) {
 				agreeBox.hidden = true;
 				agreeBox.querySelectorAll('input').forEach(function (i) { i.required = false; });
-				agreed.textContent = 'You accepted the borrowing agreement' + (d.agreed_on ? ' on ' + d.agreed_on : '') + '. Same deal as always.';
+				agreed.textContent = 'You accepted the sharing agreement' + (d.agreed_on ? ' on ' + d.agreed_on : '') + '. Same deal as always.';
 				agreed.hidden = false;
 			}
 		};
