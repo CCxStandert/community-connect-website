@@ -894,3 +894,17 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 	.cc-rmap__scale text { font-size: 24px; }
 	.cc-rmap__r { stroke-width: 5; }
 }
+
+/* Story cover with the event's own logo (e.g. Road to Desolation): full-bleed photo, logo in white across the bottom. */
+.cc-phero__stage { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: min(calc(100svh - 64px), 900px); background: #141217; color: #fff; overflow: hidden; }
+.cc-phero--story .cc-phero__stage .cc-phero__pic { position: absolute; inset: 0; height: auto; }
+.cc-phero__stage .cc-phero__pic::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(20,18,23,.45) 0%, rgba(20,18,23,.05) 30%, rgba(20,18,23,.1) 55%, rgba(20,18,23,.7) 100%); }
+.cc-phero__stage .cc-phero__media { width: 100%; height: 100%; object-fit: cover; }
+.cc-phero__stage .cc-phero__eye { position: absolute; top: 20px; left: 0; right: 0; z-index: 1; margin: 0 auto; padding-inline: 16px; color: #fff; box-sizing: border-box; }
+.cc-phero__lockup { position: relative; z-index: 1; margin: 0; padding: 0 16px 20px; line-height: 0; }
+.cc-phero__logo { display: block; width: 100%; height: auto; color: #fff; filter: drop-shadow(0 2px 24px rgba(0,0,0,.25)); }
+.cc-phero--story .cc-phero__stage + .cc-phero__top { padding-top: 28px; }
+@media (min-width: 980px) {
+	.cc-phero__stage .cc-phero__eye { top: 28px; padding-inline: 40px; }
+	.cc-phero__lockup { padding: 0 40px 36px; }
+}

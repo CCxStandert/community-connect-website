@@ -31,6 +31,7 @@ function cc_project_fields() {
 		'credits'    => array( 'Credits', 'textarea', 'One per line, "Label: Name", e.g. "Photos: Julian Robinet". Shown in the strip under the title.' ),
 		'film'       => array( 'Main film', 'url', 'YouTube, Vimeo or Bunny Stream link (or an .mp4). Plays on the page; nothing loads until someone presses play.' ),
 		'film_title' => array( 'Film heading', 'text', 'Default: "The film"' ),
+		'logo'       => array( 'Title logo', 'text', 'Story look: name of a logo in the theme (assets/images/logos/NAME.svg), shown in white on the cover photo instead of the title.' ),
 		'film_date'  => array( 'Film released', 'date', 'When the film went online (for Google video results). Empty: the date this story was published.' ),
 		'hero_video' => array( 'Cover video (.mp4)', 'url', 'Optional short silent loop that plays behind the title instead of the cover photo.' ),
 		'hero_url'   => array( 'Cover photo URL', 'url', 'Only if no featured image is set.' ),
@@ -308,6 +309,17 @@ add_shortcode( 'cc_project_hero', function () {
 		$tag  = cc_project_get( $id, 'tagline' );
 		$out .= '<div class="cc-phero__pic">' . $media . '</div><div class="cc-phero__over max"><p class="cc-phero__eye">[' . esc_html( cc_project_eyebrow( $id ) ) . ']</p><h1 class="cc-phero__title">' . esc_html( get_the_title( $id ) ) . '</h1>' . ( $tag ? '<p class="cc-phero__tag">' . esc_html( $tag ) . '</p>' : '' ) . '</div></header>' . cc_project_credits( $id );
 		return $out;
+	}
+	$logo = 'story' === $look ? sanitize_file_name( (string) cc_project_get( $id, 'logo' ) ) : '';
+	$logo = $logo && is_readable( get_theme_file_path( 'assets/images/logos/' . $logo . '.svg' ) ) ? (string) file_get_contents( get_theme_file_path( 'assets/images/logos/' . $logo . '.svg' ) ) : '';
+	if ( $logo ) {
+		// The event's own logo on the cover photo, the way its website shows it. The title stays for search and screen readers.
+		$logo = preg_replace( '/<svg\b/', '<svg aria-hidden="true" focusable="false" class="cc-phero__logo"', preg_replace( '/<\?xml.*?\?>/s', '', $logo ), 1 );
+		$out .= '<div class="cc-phero__stage"><div class="cc-phero__pic">' . $media . '</div>'
+			. '<p class="cc-phero__eye max">' . esc_html( cc_project_eyebrow( $id ) ) . '</p>'
+			. '<h1 class="cc-phero__lockup"><span class="screen-reader-text">' . esc_html( get_the_title( $id ) ) . '</span>' . $logo . '</h1></div>'
+			. ( $intro ? '<div class="cc-phero__top max">' . $intro . '</div>' : '' ) . cc_project_credits( $id );
+		return $out . '</header>';
 	}
 	if ( 'standert' === $look || 'story' === $look ) {
 		$out .= '<div class="cc-phero__top max"><p class="cc-phero__eye">' . esc_html( cc_project_eyebrow( $id ) ) . '</p><h1 class="cc-phero__title">' . esc_html( get_the_title( $id ) ) . '</h1>' . $intro . '</div>' . cc_project_credits( $id ) . '<div class="cc-phero__pic">' . $media . '</div>';
