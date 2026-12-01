@@ -17,6 +17,7 @@ require_once get_theme_file_path( 'inc/legal/consent.php' );
 require_once get_theme_file_path( 'inc/seo/seo.php' );
 // Auto crop: a focus point per photo, used wherever photos are cropped to fit (see inc/media/focus.php).
 require_once get_theme_file_path( 'inc/media/focus.php' );
+require_once get_theme_file_path( 'inc/media/sideload.php' );
 // Projects: films, races, repaints, field trips (see inc/projects/projects.php).
 require_once get_theme_file_path( 'inc/projects/projects.php' );
 
