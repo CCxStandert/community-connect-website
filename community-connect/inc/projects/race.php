@@ -7,6 +7,7 @@
  *   editions { "2023": { n, date, route, weather, note, film? } }
  *   results  { "2023": [ { p, no, n, g, c, t, s } ] }   p = position within gender, g = M|W, s = DNF|OTL
  *   hop      [ { r, n, g, t, wr } ]                      the Hall of Pain, ranked; wr = women's rank
+ *   hop_label, map_label  strings                      the Hall of Pain eyebrow, the map's accessible name
  *
  * Shortcodes: [cc_race_routes] [cc_race_edition y="2023"] [cc_race_results] [cc_race_hop] [cc_film url="" title=""]
  *
@@ -121,7 +122,7 @@ add_shortcode( 'cc_race_map', function () {
 	foreach ( $routes as $i => $r ) {
 		$key .= '<li><button type="button" data-route="' . esc_attr( $r['key'] ?? $i ) . '"><svg viewBox="0 0 28 8" aria-hidden="true"><path class="cc-rmap__r cc-rmap__r--' . $i . '" d="M1 4H27"/></svg><b>' . esc_html( $r['km'] ) . ' km</b> <span>' . esc_html( $r['name'] ) . '</span></button></li>';
 	}
-	return '<figure class="cc-rmap"><svg viewBox="0 0 ' . $W . ' ' . $H . '" role="img" aria-label="Map of the routes from Graaff-Reinet to the Valley of Desolation">'
+	return '<figure class="cc-rmap"><svg viewBox="0 0 ' . $W . ' ' . $H . '" role="img" aria-label="' . esc_attr( cc_race_data()['map_label'] ?? 'Map of the routes' ) . '">'
 		. $paths . $marks
 		. '<g class="cc-rmap__scale" transform="translate(24 ' . ( $H - 26 ) . ')"><path d="M0 0H' . round( $km10, 1 ) . '"/><text x="0" y="-8">0 — 10 KM</text></g>'
 		. '<text x="' . ( $W - 24 ) . '" y="30" text-anchor="end" class="cc-rmap__lbl">N ↑</text>'
@@ -274,7 +275,7 @@ add_shortcode( 'cc_race_hop', function () {
 		);
 	}
 	return '<section class="cc-hop" id="hall-of-pain" aria-label="Hall of Pain">'
-		. '<div class="cc-hop__head"><p class="cc-hop__eye">[Hall of Pain · 179 km · Graaff-Reinet to the summit]</p>'
+		. '<div class="cc-hop__head"><p class="cc-hop__eye">[' . esc_html( cc_race_data()['hop_label'] ?? 'Hall of Pain' ) . ']</p>'
 		. '<label class="cc-hop__find"><span class="screen-reader-text">Find a rider</span><input type="search" placeholder="Find a rider" autocomplete="off"></label></div>'
 		. '<ol class="cc-hop__list">' . $li . '</ol>'
 		. '<button type="button" class="cc-hop__all">All ' . count( $hop ) . ' riders</button>'
