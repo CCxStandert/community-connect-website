@@ -377,6 +377,7 @@ function cc_seo_ride_events() {
 /* ---------- Robots and sitemap ---------- */
 add_filter( 'wp_robots', function ( $robots ) {
 	$private = function_exists( 'is_cart' ) && ( is_cart() || is_checkout() || is_account_page() );
+	$private = $private || ( is_singular() && cc_seo_hidden( get_queried_object_id() ) ) || is_category( 'uncategorized' );
 	if ( $private || is_search() ) {
 		$robots['noindex'] = true;
 		$robots['follow']  = true;
@@ -390,11 +391,58 @@ add_filter( 'wp_sitemaps_add_provider', function ( $provider, $name ) {
 	return 'users' === $name ? false : $provider;
 }, 10, 2 );
 add_filter( 'wp_sitemaps_posts_query_args', function ( $args, $type ) {
+	$skip = array();
 	if ( 'page' === $type && function_exists( 'wc_get_page_id' ) ) {
-		$args['post__not_in'] = array_filter( array( wc_get_page_id( 'cart' ), wc_get_page_id( 'checkout' ), wc_get_page_id( 'myaccount' ) ) );
+		$skip = array_filter( array( wc_get_page_id( 'cart' ), wc_get_page_id( 'checkout' ), wc_get_page_id( 'myaccount' ) ) );
+	}
+	if ( in_array( $type, array( 'page', 'post' ), true ) ) {
+		$skip = array_merge( $skip, cc_seo_hidden_ids() );
+	}
+	if ( $skip ) {
+		$args['post__not_in'] = array_values( array_unique( array_merge( $args['post__not_in'] ?? array(), $skip ) ) );
 	}
 	return $args;
 }, 10, 2 );
+
+/*
+ * Pages that shouldn't be in Google: a rider's own rides page, and WordPress's untouched
+ * starter content ("Hello world!", "Sample Page"). The empty "Uncategorized" archive goes too.
+ */
+function cc_seo_hidden_ids() {
+	static $ids = null;
+	if ( null === $ids ) {
+		$ids = array();
+		foreach ( array( array( 'my-rides', 'page' ), array( 'sample-page', 'page' ), array( 'hello-world', 'post' ) ) as $x ) {
+			$p = get_page_by_path( $x[0], OBJECT, $x[1] );
+			if ( $p ) {
+				$ids[] = (int) $p->ID;
+			}
+		}
+	}
+	return $ids;
+}
+function cc_seo_hidden( $id ) {
+	return in_array( (int) $id, cc_seo_hidden_ids(), true );
+}
+add_filter( 'wp_sitemaps_taxonomies_query_args', function ( $args, $tax ) {
+	if ( 'category' === $tax && ( $u = get_category_by_slug( 'uncategorized' ) ) ) {
+		$args['exclude'] = array_merge( (array) ( $args['exclude'] ?? array() ), array( (int) $u->term_id ) );
+	}
+	return $args;
+}, 10, 2 );
+
+/* Google Search Console: Settings → General → paste the verification code (or verify by DNS at Cloudflare instead). */
+add_action( 'admin_init', function () {
+	register_setting( 'general', 'cc_seo_gsc', array( 'type' => 'string', 'sanitize_callback' => function ( $v ) { return preg_replace( '/[^A-Za-z0-9_\-]/', '', preg_match( '/content="([^"]+)"/', (string) $v, $m ) ? $m[1] : (string) $v ); }, 'default' => '' ) );
+	add_settings_field( 'cc_seo_gsc', 'Google Search Console code', function () {
+		printf( '<input name="cc_seo_gsc" class="regular-text" value="%s" placeholder="paste the HTML tag or just its code"><p class="description">From Search Console → Add property → URL prefix → HTML tag.</p>', esc_attr( (string) get_option( 'cc_seo_gsc' ) ) );
+	}, 'general' );
+} );
+add_action( 'wp_head', function () {
+	if ( is_front_page() && ( $c = (string) get_option( 'cc_seo_gsc' ) ) ) {
+		printf( '<meta name="google-site-verification" content="%s">' . "\n", esc_attr( $c ) );
+	}
+}, 1 );
 
 /* ---------- One main heading on the home page ---------- */
 // The first hero headline is the page's <h1>, also when the hero was edited in the Site Editor.
