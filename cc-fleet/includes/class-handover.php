@@ -95,7 +95,7 @@ class CC_Fleet_Handover {
 	 * ========================================================= */
 
 	public static function shop_name() {
-		return (string) ( CC_Fleet_Settings::get( 'shop_name' ) ?: 'Woodstock Cycle Works' );
+		return (string) ( CC_Fleet_Settings::get( 'shop_name' ) ?: 'Woodstock Cycleworks' );
 	}
 
 	public static function items_label( $items ) {
@@ -609,7 +609,7 @@ class CC_Fleet_Handover {
 		self::set_case( $case->id, array( 'status' => 'approved', 'maint_id' => $mid, 'crew_note' => (string) $note ), 'approved' . ( $note ? ': ' . $note : '' ) );
 		$loan = CC_Fleet_Loans::get( $case->loan_id );
 		if ( $loan && 'out' === $loan->status ) {
-			$addr  = (string) CC_Fleet_Settings::get( 'shop_address' );
+			$addr  = trim( CC_Fleet_Settings::get( 'shop_address' ) . ( CC_Fleet_Settings::get( 'shop_phone' ) ? ', ' . CC_Fleet_Settings::get( 'shop_phone' ) : '' ), ', ' );
 			$hours = (string) CC_Fleet_Settings::get( 'shop_hours' );
 			self::tell( $loan, 'Drop the bike at ' . self::shop_name(), 'Please drop it at ' . self::shop_name() . '.', array_filter( array(
 				'We had a look at what you told us. Please drop the bike at ' . self::shop_name() . ( $addr ? ', ' . $addr : '' ) . ( $hours ? ' (' . $hours . ')' : '' ) . '. Your ride ends when you drop it off.',
@@ -1016,7 +1016,7 @@ class CC_Fleet_Handover {
 			} elseif ( 'workshop' === $c->kind && 'requested' === $c->status ) {
 				$h .= $info( 'Thanks for telling us. The crew is having a look and gets back to you about ' . $shop . '.' );
 			} elseif ( 'workshop' === $c->kind && 'approved' === $c->status && 'out' === $l->status ) {
-				$addr  = (string) CC_Fleet_Settings::get( 'shop_address' );
+				$addr  = trim( CC_Fleet_Settings::get( 'shop_address' ) . ( CC_Fleet_Settings::get( 'shop_phone' ) ? ' · ' . CC_Fleet_Settings::get( 'shop_phone' ) : '' ), ' ·' );
 				$hours = (string) CC_Fleet_Settings::get( 'shop_hours' );
 				$h    .= $form( 'Drop it at ' . $shop, trim( $addr . ( $hours ? ' · ' . $hours : '' ) ) . ( $c->crew_note ? ' — ' . $c->crew_note : '' ),
 					'<button type="submit" name="do" value="dropped" class="cc-me__btn cc-me__btn--fill">I’ve dropped it off</button><p class="cc-me__fnote">Your ride ends when you drop it off.' . ( $c->liable ? '' : ' The repair is on us.' ) . '</p>' );

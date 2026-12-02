@@ -35,18 +35,20 @@
 <!-- wp:details {"anchor":"ag-you-cover"} -->
 <details class="wp-block-details" id="ag-you-cover"><summary>What you cover</summary><!-- wp:list -->
 <ul class="wp-block-list"><!-- wp:list-item -->
-<li><strong>A wash &amp; lube, or a service</strong> if the bike comes back dirty, dry-chained or neglected. The next person deserves a bike that's ready to go.</li>
+<li><strong>A wash &amp; re-wax, or a service</strong> if the bike comes back dirty, with a dry or oiled chain, or neglected. The next person deserves a bike that's ready to go. A bike handed back or passed on not clean or not waxed also goes on your record (a lower rating and a flag), which counts when you ask for a bike again.</li>
 <!-- /wp:list-item --><!-- wp:list-item -->
 <li><strong>Repairs from reckless riding</strong>, crashing while messing around, or using the bike for something it isn't made for.</li>
 <!-- /wp:list-item --><!-- wp:list-item -->
 <li><strong>Damage while racing</strong>, crashes included. You agree to this when you use a bike for a race.</li>
 <!-- /wp:list-item --><!-- wp:list-item -->
 <li><strong>Telling us early</strong>, and flagging damage at the handover.</li>
+<!-- /wp:list-item --><!-- wp:list-item -->
+<li><strong>A fault you chose to fix yourself</strong> and then passed on anyway: if the next rider finds the same fault, the Woodstock Cycleworks bill is yours.</li>
 <!-- /wp:list-item --></ul>
 <!-- /wp:list -->
 
 <!-- wp:paragraph -->
-<p>Whatever needs fixing, we get it done at Woodstock Cycleworks and share the invoice with you. No markup, no drama.</p>
+<p>Whatever needs fixing, we get it done at Woodstock Cycleworks and share the invoice with you. No markup, no drama. You can pay online by card or Instant EFT, with the link we send you.</p>
 <!-- /wp:paragraph --></details>
 <!-- /wp:details -->
 
@@ -70,16 +72,22 @@
 <!-- /wp:list --></details>
 <!-- /wp:details --><!-- wp:details {"anchor":"ag-handing-over"} -->
 <details class="wp-block-details" id="ag-handing-over"><summary>Handing over between riders</summary><!-- wp:paragraph -->
-<p>When you collect a bike from the rider before you, <strong>check it together</strong>. Look at the tyres, brakes, gears, frame and wheels, and that everything's there. If anything isn't in decent shape, <strong>tell us in the WhatsApp chat right then</strong>, ideally with a photo. Whatever isn't mentioned at the handover, we assume you received in good condition.</p>
+<p>When a bike goes straight from one rider to the next, <strong>you both do a five-point check in My rides</strong>: clean, chain waxed, brakes, headset, bearings. Add up to five photos if you like: they're optional, only the crew sees them, and they protect you. <strong>When both checks say yes, the bike changes hands</strong>, no need to wait for us. Whatever isn't flagged in your check, we assume you received in good condition.</p>
+<!-- /wp:paragraph --><!-- wp:paragraph -->
+<p><strong>Not clean or not waxed, but fine to ride:</strong> the bike still goes to the next rider. The rider handing over gets a lower rating and a flag, and can offer to cover the wash &amp; re-wax.</p>
+<!-- /wp:paragraph --><!-- wp:paragraph -->
+<p><strong>Brakes, headset or bearings not right:</strong> the bike doesn't change hands yet. The rider handing over chooses: drop it at Woodstock Cycleworks and we take it from there, or get it fixed at their own cost and tell us who fixed it and how. Then you both check again. Choose to fix it yourself and pass on the same fault anyway, and you pay the Woodstock Cycleworks bill.</p>
+<!-- /wp:paragraph --><!-- wp:paragraph -->
+<p><strong>You don't agree on something?</strong> The crew decides, using both checks and the photos.</p>
 <!-- /wp:paragraph --></details>
 <!-- /wp:details --><!-- wp:details {"anchor":"ag-while-you-have-it"} -->
 <details class="wp-block-details" id="ag-while-you-have-it"><summary>While you have it</summary><!-- wp:list -->
 <ul class="wp-block-list"><!-- wp:list-item -->
 <li><strong>Treat it like your own.</strong> It's not meant as an everyday ride: take it on the rides that make it worth borrowing.</li>
 <!-- /wp:list-item --><!-- wp:list-item -->
-<li><strong>Something feels off? Tell us early.</strong> A strange noise, a wobbly wheel, a scratch you're not sure about: message us. Small things caught early stay small.</li>
+<li><strong>Something feels off? Tell us early.</strong> A strange noise, a wobbly wheel, a scratch you're not sure about: tap “Something's off?” in My rides or message us. If it needs the bike shop, we tell you when to drop it at Woodstock Cycleworks, and the repair is on us. Small things caught early stay small.</li>
 <!-- /wp:list-item --><!-- wp:list-item -->
-<li><strong>Same condition back.</strong> Clean, chain lubed, everything still on it.</li>
+<li><strong>Same condition back.</strong> Clean, chain waxed, everything still on it. All our bikes run waxed chains: while you have one, top up with wax-based lube only.</li>
 <!-- /wp:list-item --><!-- wp:list-item -->
 <li><strong>Back on time.</strong> Someone else is usually waiting for the bike. Need more time? Ask us before your end date and we'll see what we can do.</li>
 <!-- /wp:list-item --></ul>
@@ -96,7 +104,7 @@
 <!-- /wp:paragraph --></details>
 <!-- /wp:details --><!-- wp:details {"anchor":"ag-your-details"} -->
 <details class="wp-block-details" id="ag-your-details"><summary>Your details</summary><!-- wp:paragraph -->
-<p>We keep your name, email, WhatsApp number, height (and your weight if you give it, for the tyre pressure) and your loan history, so we can arrange this loan and future ones. We don't sell or share them. Ask us anytime to see or delete them.</p>
+<p>We keep your name, email, WhatsApp number, height (and your weight if you give it, for the tyre pressure) your loan history, your handover checks (and any photos you add to them) and your rating, so we can arrange this loan and future ones. We don't sell or share them. Ask us anytime to see or delete them.</p>
 <!-- /wp:paragraph --></details>
 <!-- /wp:details --><!-- wp:details {"anchor":"ag-in-short"} -->
 <details class="wp-block-details" id="ag-in-short"><summary>In short</summary><!-- wp:paragraph -->

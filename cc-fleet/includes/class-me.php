@@ -20,7 +20,7 @@ class CC_Fleet_Me {
 	const COOKIE    = 'cc_rides';
 	const PAGE_SLUG = 'my-rides';
 	/** Bump when the sharing agreement changes, so everyone ticks it again. */
-	const AGREEMENT = '2026-11b'; // b: consent now includes sharing first name + WhatsApp with the rider before/after.
+	const AGREEMENT = '2026-12'; // 2026-12: handover checks in My rides, flags, own-fix liability, wash & re-wax, online payment.
 
 	public static function init() {
 		add_action( 'rest_api_init', array( __CLASS__, 'routes' ) );

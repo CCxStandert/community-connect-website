@@ -56,6 +56,12 @@ Install an SMTP plugin (e.g. WP Mail SMTP) and send through a real mailbox
 - Fleet grids refresh their status pills from the API after load, so full-page caching is safe.
   Don't cache `/wp-json/cc/v1/*` (responses already send `no-store`).
 
+## 0.30.1: Woodstock Cycleworks details, new agreement version
+
+Bike shop defaults: Woodstock Cycleworks, 321 Lower Main Road, Observatory, 7925 · 021 461 5634 ·
+Mon–Fri 9:00–17:00, Sat 9:30–13:00. Sharing agreement version 2026-12 (theme 1.19.1): handover checks,
+flags, own-fix liability, wash & re-wax, online payment. Riders accept it again with their next request.
+
 ## 0.30.0: Handovers v2: checks, flags, repairs, settlements
 
 1. **Rider to rider.** Both riders do the five checks in My rides (up to 5 photos each, optional, private

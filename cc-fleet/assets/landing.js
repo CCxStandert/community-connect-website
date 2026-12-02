@@ -321,7 +321,7 @@ const STEPS = [
   ['Get the OK', 'We make sure everything’s going to work out.', 'We make sure everything’s going to work out. If not, we’ll recommend another bike or different dates.'],
   ['Collect the bike', 'From the last rider or one of the crew.', 'We’ll let you know the collection details, either from the last rider or one of the crew. During handover check for any damage and flag it immediately.'],
   ['Go ride', 'Get out there and have fun.', 'Get out there and have fun. If anything feels off, let us know sooner than later.'],
-  ['Keep it clean', 'A fast bike is a clean bike.', 'A fast bike is a clean bike. Return it in the same condition you received it. A dirty bike means you cover a wash & lube.'],
+  ['Keep it clean', 'A fast bike is a clean bike.', 'A fast bike is a clean bike. Return it in the same condition you received it. A dirty bike or a dry chain means you cover a wash & re-wax.'],
   ['Pass it on', 'We’ll figure out the details of the handover.', 'We’ll figure out the details of the handover. Tell us about your experience, the highs, the lows and which bike you want next.']
 ];
 const NAMES = ['Pick', 'OK', 'Collect', 'Ride', 'Clean', 'Pass on'];
@@ -531,7 +531,7 @@ const Q = [
   ['The rear derailleur snaps when you jump a kerb for a video.', 'you', 'Reckless riding. We get it fixed at Woodstock Cycleworks and share the invoice, no markup.'],
   ['You crash in a sprint at The Gallows and bend the bars.', 'you', 'Damage while racing is yours to cover. That’s the extra line you tick for events.'],
   ['A puncture halfway through the Tankwa.', 'us', 'A puncture on a long day out is normal wear.'],
-  ['The bike comes back caked in mud with a dry chain.', 'you', 'You cover a wash & lube, so the next rider gets a bike that’s ready to go.'],
+  ['The bike comes back caked in mud with a dry chain.', 'you', 'You cover a wash & re-wax, so the next rider gets a bike that’s ready to go.'],
   ['At pickup you spot a cracked bottle cage and post a photo in the chat.', 'us', 'Flagged at the handover, so it isn’t on you. We sort it out.'],
   ['You noticed a scratch at pickup but didn’t mention it.', 'you', 'Whatever isn’t flagged at the handover counts as received in good condition.']
 ];

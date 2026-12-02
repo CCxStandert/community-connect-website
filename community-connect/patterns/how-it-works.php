@@ -62,7 +62,7 @@
 <!-- /wp:heading --><!-- wp:paragraph -->
 <p>A fast bike is a clean bike. Return it in the same condition you received it.</p>
 <!-- /wp:paragraph --><!-- wp:paragraph -->
-<p><strong>A dirty bike means you cover a wash &amp; lube.</strong></p>
+<p><strong>A dirty bike or a dry chain means you cover a wash &amp; re-wax.</strong></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:group --><!-- wp:group {"style":{"spacing":{"blockGap":"0"}},"layout":{"type":"default"}} -->
 <div class="wp-block-group"><!-- wp:paragraph {"className":"mono"} -->
