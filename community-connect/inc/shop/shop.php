@@ -61,6 +61,30 @@ add_action( 'wp_enqueue_scripts', function () {
 	}
 }, 20 );
 
+/*
+ * Speed: outside the shop (home, stories, the fleet, My rides…) none of WooCommerce's front-end
+ * scripts are needed. Our cart button and drawer (shop.js) talk to WooCommerce on their own,
+ * so jQuery, add-to-cart, blockUI, js-cookie, cart fragments and order attribution only load
+ * on shop, product, cart, checkout and account pages.
+ */
+add_action( 'wp_enqueue_scripts', function () {
+	if ( is_admin() ) {
+		return;
+	}
+	$shop = is_woocommerce() || is_cart() || is_checkout() || is_account_page();
+	$post = get_queried_object();
+	$wc_blocks = $post instanceof WP_Post && false !== strpos( (string) $post->post_content, '<!-- wp:woocommerce/' );
+	if ( ! $wc_blocks ) {
+		wp_dequeue_style( 'wc-blocks-style' );
+	}
+	if ( $shop || $wc_blocks ) {
+		return;
+	}
+	foreach ( array( 'wc-add-to-cart', 'woocommerce', 'wc-cart-fragments', 'jquery-blockui', 'js-cookie', 'wc-jquery-blockui', 'wc-js-cookie', 'sourcebuster-js', 'wc-order-attribution' ) as $h ) {
+		wp_dequeue_script( $h );
+	}
+}, 100 );
+
 add_filter( 'body_class', function ( $classes ) {
 	if ( is_woocommerce() || is_cart() || is_checkout() ) {
 		$classes[] = 'cc-shop-page';
