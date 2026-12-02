@@ -56,6 +56,27 @@ Install an SMTP plugin (e.g. WP Mail SMTP) and send through a real mailbox
 - Fleet grids refresh their status pills from the API after load, so full-page caching is safe.
   Don't cache `/wp-json/cc/v1/*` (responses already send `no-store`).
 
+## 0.30.0: Handovers v2: checks, flags, repairs, settlements
+
+1. **Rider to rider.** Both riders do the five checks in My rides (up to 5 photos each, optional, private
+   to the crew). All yes → the loans swap by themselves. Clean/chain No (bike rideable) → the swap goes
+   ahead; the rider handing over gets rating 2 + a flag and may accept to pay the wash & re-wax fee.
+   Brakes/headset/bearings No → no swap: the rider handing over fixes it at own cost (accepting that the
+   same fault passed on means they pay the bike shop bill, and reporting who fixed it and how) or drops
+   it at the bike shop. They disagree → the crew decides (rider responsible, or wear: shop, CC pays).
+   Same fault after an accepted own fix → bike shop, the rider pays.
+2. **Rider to crew.** Crew-app return check: clean/chain No → crew job, rating 2 + flag; brakes/headset/
+   bearings No → booked into the bike shop.
+3. **Rider to workshop.** "Something's off?" in My rides → workshop request → crew approves (rider told
+   where and when to drop it; the loan ends at drop-off) or declines with a note. CC pays.
+
+Crew app: "Needs you", "Handovers & repairs" and "Next rider at risk" on Today; every case with both
+checks and photos and its decisions. Riders show ⚑ flags and ★ rating on requests.
+
+Settlements: the crew enters the amount → a WooCommerce order the rider pays online through Yoco
+(card / Instant EFT); paid orders mark the case paid. Without WooCommerce the crew collects by EFT and
+marks it paid. New settings: bike shop name, address, hours, wash & re-wax fee.
+
 ## 0.29.0: Extend until the next rider
 
 On a loan (Fleet Manager and crew app), when the next confirmed booking on the same bike starts within

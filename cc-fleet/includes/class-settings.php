@@ -31,6 +31,10 @@ class CC_Fleet_Settings {
 			'handoff_notes'        => '',      // Shown in the confirmation email, e.g. the pedals rule.
 			'dropoff_place'        => '',      // Where bikes go back when no next rider is waiting.
 			'base_address'         => '22 Hilyard Street, Woodstock, 7925', // Our base: default pick-up when nobody has the bike before.
+			'shop_name'            => 'Woodstock Cycle Works', // Our bike shop for repairs.
+			'shop_address'         => '',
+			'shop_hours'           => '',
+			'clean_fee'            => 150,     // Rand: what a rider pays when they accept to cover a missed wash & re-wax.
 			'base_contact'         => '',      // Who to call at the base, e.g. “Julian · +27 76 223 0218”.
 			'instagram_handle'     => 'cc_x_standert',
 			'whatsapp_number'      => '',      // The crew's WhatsApp, +27…; riders confirm their number by messaging it.

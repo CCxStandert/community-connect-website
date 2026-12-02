@@ -79,3 +79,23 @@
 @media (min-width: 1281px) {
 	.cc-me__list.max, .cc-me__past.max { border-left: var(--line); border-right: var(--line); }
 }
+
+/* Handover checks, repairs, payments */
+.cc-me__yn { display: block; margin: 0; padding: 8px 0; border: 0; border-top: 1px solid rgba(20,18,23,.25); text-align: right; }
+.cc-me__yn legend { float: left; width: calc(100% - 170px); padding: 0; line-height: 40px; font-weight: 700; font-size: 15px; text-align: left; }
+.cc-me__form .cc-me__yn label { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 76px; min-height: 40px; margin-left: 6px; border: 1.5px solid var(--ink); border-radius: 999px; background: #fff; font-size: 14px; cursor: pointer; }
+.cc-me__yn label:has(input:checked) { background: var(--ink); color: #fff; }
+.cc-me__yn label:has(input[value=no]:checked) { background: #141217; color: #FFB1EC; }
+.cc-me__yn label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.cc-me__form .cc-me__yn input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; margin: 0; }
+.cc-me__photos { display: grid; gap: 8px; }
+.cc-me__plabel { margin: 0; font-size: 13px; font-weight: 600; }
+.cc-me__thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
+.cc-me__thumbs:empty { display: none; }
+.cc-me__thumb { position: relative; width: 64px; height: 64px; border: 1.5px solid var(--ink); border-radius: 10px; background: #eee center/cover; }
+.cc-me__thumb.is-busy { opacity: .5; }
+.cc-me__thumb button { position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; border: 1.5px solid var(--ink); border-radius: 50%; background: #fff; font-size: 14px; line-height: 1; cursor: pointer; }
+.cc-me__pick { justify-self: start; cursor: pointer; }
+.cc-me__form label.cc-me__radio--top { align-items: flex-start; padding: 12px; font-weight: 500; font-size: 14px; line-height: 1.35; }
+.cc-me__form label.cc-me__radio--top input { margin-top: 2px; flex: none; }
+.cc-me__info { margin: 0; padding: 12px 14px; border-radius: 12px; background: #FFB1EC; font-size: 14px; }

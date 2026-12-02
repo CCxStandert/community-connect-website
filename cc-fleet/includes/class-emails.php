@@ -765,11 +765,24 @@ class CC_Fleet_Emails {
 			array( 'details', 'The handover', $rows ),
 		);
 		$blocks[] = $wa ? array( 'buttons', array( array( 'WhatsApp ' . $them, $wa, true ) ) ) : array( 'callout', array( 'We’ll put you in touch on WhatsApp shortly.' ), 'cream' );
-		$blocks[] = array( 'small', $give ? 'Hand it over clean-ish, with anything that came with it. Something wrong with the bike? Tell us before the handover.' : 'Have a quick look together: brakes, tyres, gears. Anything off? Tell us right away, before you ride.' );
+		$blocks[] = array( 'p', 'At the handover you both do a five-point check in My rides: clean, chain waxed, brakes, headset, bearings. Photos are optional, but they protect you. When both checks say yes, the bike is ' . ( $give ? $them . '’s' : 'yours' ) . ' and nobody has to wait for us.' );
+		$blocks[] = array( 'small', $give ? 'Hand it over washed and with the chain freshly waxed (wax-based lube only). A bike that isn’t goes on your record. Something wrong with the bike? Tell us in My rides before the handover.' : 'Something not right? Say No in your check before you ride, and add a photo.' );
 		return self::send( $to->email, ( $give ? 'Hand ' . $bike . ' to ' . $them : 'Your bike comes from ' . $them ), array(
 			'kicker' => 'Rider to rider', 'headline' => $give ? "Hand it straight to {$them}." : "Meet {$them}.", 'subline' => $window,
 			'preheader' => $give ? 'Hand ' . $bike . ' to ' . $them : $bike . ' comes from ' . $them, 'blocks' => $blocks, 'footer' => 'rider',
 		), array( 'type' => 'handoff_intro', 'loan' => $loan ) );
+	}
+
+	/** A short note to a rider about their booking (handover checks, repairs, payments). */
+	public static function rider_note( $loan, $rider, $subject, $headline, array $paras, array $buttons = array() ) {
+		$blocks = array( array( 'p', implode( "\n\n", array_filter( $paras ) ) ) );
+		if ( $buttons ) {
+			$blocks[] = array( 'buttons', $buttons );
+		}
+		return self::send( $rider->email, $subject, array(
+			'kicker' => 'Your ride', 'headline' => $headline, 'subline' => self::bike_name( $loan ) . ' · ' . self::dates( $loan ),
+			'preheader' => (string) ( $paras[0] ?? '' ), 'blocks' => $blocks, 'footer' => 'rider',
+		), array( 'type' => 'handover', 'loan' => $loan ) );
 	}
 
 	/** The receiving rider: the handover from the rider before is off; we'll confirm a pick-up. */

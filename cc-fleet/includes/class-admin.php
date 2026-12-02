@@ -431,6 +431,7 @@ class CC_Fleet_Admin {
 		}
 		if ( $loan && in_array( $loan->status, array( 'approved', 'out' ), true ) ) {
 			CC_Fleet_Handoff::loan_panel( $loan );
+			CC_Fleet_Handover::admin_panel( $loan );
 			self::handoff_panel( $loan );
 			self::pressure_panel( $loan );
 		}
@@ -870,6 +871,10 @@ class CC_Fleet_Admin {
 			'dropoff_place'        => array( 'Drop-off place', 'text', 'Used in return reminders when no next rider is waiting, e.g. “The clubhouse, Sea Point”. Empty: our base.' ),
 			'base_address'         => array( 'Our base (address)', 'text', 'Default pick-up when a loan starts more than 7 days out and nobody has the bike before.' ),
 			'base_contact'         => array( 'Our base (contact)', 'text', 'Name and number riders call at the base, e.g. “Julian · +27 76 223 0218”.' ),
+			'shop_name'            => array( 'Bike shop', 'text', 'Where repairs go, e.g. Woodstock Cycle Works.' ),
+			'shop_address'         => array( 'Bike shop address', 'text', 'Riders get this when the crew approves a drop-off.' ),
+			'shop_hours'           => array( 'Bike shop hours', 'text', 'e.g. Mon–Fri 8:00–17:00, Sat 8:30–12:00' ),
+			'clean_fee'            => array( 'Wash & re-wax fee (R)', 'number', 'Offered to a rider who handed a bike over not clean or waxed. Paid online through Yoco.' ),
 			'instagram_handle'     => array( 'Instagram handle', 'text', 'Used in emails, without the @.' ),
 			'whatsapp_number'      => array( 'Crew WhatsApp number', 'text', 'With country code, e.g. +27 82 123 4567. Riders get a button to message this number after requesting, which confirms their number has WhatsApp.' ),
 			'review_rider_emails'  => array( 'Review rider emails before sending', 'checkbox', 'Approve, decline, cancel, return and date-change emails open for you to read and change before they go out.' ),

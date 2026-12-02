@@ -242,6 +242,8 @@ class CC_Fleet_App {
 			'bike'      => (int) $l->bike_id,
 			'rider'     => $r ? self::first( $r->name ) : '—',
 			'riderFull' => $r ? $r->name : '',
+			'flags'     => $r ? (int) ( $r->flags ?? 0 ) : 0,
+			'rating'    => $r && $r->rating ? (int) $r->rating : 0,
 			'phone'     => $r ? (string) ( $r->whatsapp ?: $r->phone ) : '',
 			'start'     => $l->start_date,
 			'end'       => $l->end_date,
@@ -321,6 +323,9 @@ class CC_Fleet_App {
 			}
 		}
 
+		CC_Fleet_Handover::sync_done();
+		$cases = array_map( array( 'CC_Fleet_Handover', 'case_row' ), CC_Fleet_Handover::open_cases() );
+
 		return rest_ensure_response( array(
 			'today'   => $today,
 			'from'    => $from,
@@ -331,6 +336,9 @@ class CC_Fleet_App {
 			'damaged' => $damaged,
 			'base'    => (string) CC_Fleet_Settings::get( 'base_address' ),
 			'review'  => (bool) CC_Fleet_Settings::get( 'review_rider_emails' ),
+			'cases'   => $cases,
+			'shop'    => CC_Fleet_Handover::shop_name(),
+			'pay'     => CC_Fleet_Pay::available(),
 		) );
 	}
 
@@ -473,6 +481,10 @@ class CC_Fleet_App {
 		$rating = min( 5, absint( $req->get_param( 'rating' ) ) ) ?: null;
 		$mech   = array_values( array_intersect( $no, self::MECHANICAL ) );
 		$cond   = $mech ? 'workshop' : ( $no ? 'look' : 'good' );
+		$looks  = array_values( array_intersect( $no, CC_Fleet_Handover::LOOKS ) );
+		if ( $looks && ! $rating ) {
+			$rating = 2; // Not clean or not waxed: a bad rating, and a flag below.
+		}
 		$maint  = 0;
 		if ( $mech && $loan->bike_id ) {
 			$r    = self::rider( $loan->rider_id );
@@ -482,7 +494,7 @@ class CC_Fleet_App {
 				'type'        => 'repair',
 				'status'      => 'scheduled',
 				'work_date'   => CC_Fleet_Settings::today(),
-				'description' => 'Check ' . strtolower( $what ) . ( $note ? ': ' . $note : '' ) . "\n(From the return of loan #" . $loan->id . ( $r ? ', ' . $r->name : '' ) . ')',
+				'description' => CC_Fleet_Handover::shop_name() . ': check ' . strtolower( $what ) . ( $note ? ': ' . $note : '' ) . "\n(From the return of loan #" . $loan->id . ( $r ? ', ' . $r->name : '' ) . ')',
 			) );
 			if ( ! is_wp_error( $m ) ) {
 				$maint = (int) $m;
@@ -492,7 +504,7 @@ class CC_Fleet_App {
 		if ( ! $no && $loan->bike_id ) {
 			CC_Fleet_Care::save( $loan->bike_id, array( 'clean' => 1, 'check' => 1, 'date' => CC_Fleet_Settings::today() ) );
 		} elseif ( ! $mech && $loan->bike_id ) {
-			CC_Fleet_Care::save( $loan->bike_id, array( 'check' => 1, 'date' => CC_Fleet_Settings::today(), 'note' => 'Needs: ' . ( in_array( 'clean', $no, true ) ? 'wash' : '' ) . ( count( $no ) > 1 ? ' & ' : '' ) . ( in_array( 'chain', $no, true ) ? 're-wax' : '' ) ) );
+			CC_Fleet_Care::save( $loan->bike_id, array( 'check' => 1, 'date' => CC_Fleet_Settings::today(), 'note' => 'Crew job: wash & re-wax (returned not ' . CC_Fleet_Handover::items_label( $looks ) . ')' ) );
 		}
 		if ( class_exists( 'CC_Fleet_Returns' ) ) {
 			global $wpdb;
@@ -514,9 +526,17 @@ class CC_Fleet_App {
 			}
 		}
 		CC_Fleet_Install::log( 'loan', $loan->id, 'return check', implode( ' · ', $lines ) );
-		if ( $mech ) {
-			return 'Checked in. A workshop task was added and the bike is in the workshop.';
+		$ans = array();
+		foreach ( array_keys( self::CHECKS ) as $k ) {
+			$ans[ $k ] = in_array( $k, $no, true ) ? 'no' : 'yes';
 		}
-		return $no ? 'Checked in. Needs a wash & re-wax before the next rider.' : 'Checked in: good to go.';
+		CC_Fleet_Handover::add_check( $loan, 'crew', $ans, $note, (array) $req->get_param( 'photos' ), 1 );
+		if ( $looks ) {
+			CC_Fleet_Handover::flag_rider( $loan->rider_id, $loan->id, 'Returned not ' . CC_Fleet_Handover::items_label( $looks ) );
+		}
+		if ( $mech ) {
+			return 'Checked in. Booked into ' . CC_Fleet_Handover::shop_name() . ': the bike is off the calendar.' . ( $looks ? ' Not clean/waxed: the rider got a bad rating + flag.' : '' );
+		}
+		return $no ? 'Checked in. Wash & re-wax is a crew job; the rider got a bad rating + flag.' : 'Checked in: good to go.';
 	}
 }

@@ -390,10 +390,11 @@ class CC_Fleet_Me {
 		$today = CC_Fleet_Settings::today();
 		$loans = CC_Fleet_Loans::query( array( 'rider_id' => $r->id, 'limit' => 200, 'orderby' => 'start_date', 'order' => 'ASC' ) );
 		$up    = array_values( array_filter( $loans, function ( $l ) use ( $today ) {
-			return in_array( $l->status, array( 'requested', 'waiting', 'approved', 'out' ), true ) && ( $l->end_date >= $today || 'out' === $l->status );
+			return ( in_array( $l->status, array( 'requested', 'waiting', 'approved', 'out' ), true ) && ( $l->end_date >= $today || 'out' === $l->status ) )
+				|| ( 'returned' === $l->status && CC_Fleet_Handover::rider_needs( $l ) );
 		} ) );
 		$past  = array_reverse( array_values( array_filter( $loans, function ( $l ) use ( $up ) {
-			return 'returned' === $l->status || ( in_array( $l->status, array( 'approved', 'out' ), true ) && ! in_array( $l, $up, true ) );
+			return ( 'returned' === $l->status && ! in_array( $l, $up, true ) ) || ( in_array( $l->status, array( 'approved', 'out' ), true ) && ! in_array( $l, $up, true ) );
 		} ) ) );
 		$wa    = preg_replace( '/[^0-9]/', '', (string) CC_Fleet_Settings::get( 'whatsapp_number' ) );
 
@@ -440,6 +441,7 @@ class CC_Fleet_Me {
 			'waiting'   => array( 'Waiting list', 'We’ll email you if it frees up.' ),
 			'approved'  => array( 'Confirmed', 'You’re on. Details below.' ),
 			'out'       => array( 'Out with you', 'Enjoy the ride. Bring it back with a story.' ),
+			'returned'  => array( 'Returned', 'Thanks for riding. One thing left below.' ),
 		)[ $l->status ] ?? array( ucfirst( $l->status ), '' );
 		$p     = CC_Fleet_Loans::pickup( $l );
 		$img   = $l->bike_id ? get_the_post_thumbnail_url( $l->bike_id, 'medium_large' ) : '';
@@ -503,6 +505,7 @@ class CC_Fleet_Me {
 					<?php foreach ( $rows as $row ) : ?><div><dt><?php echo esc_html( $row[0] ); ?></dt><dd><?php echo esc_html( $row[1] ); ?></dd></div><?php endforeach; ?>
 				</dl>
 				<?php endif; ?>
+				<?php echo CC_Fleet_Handover::rider_block( $l ); // phpcs:ignore ?>
 				<div class="cc-me__acts">
 					<?php if ( in_array( $l->status, array( 'approved', 'out' ), true ) ) : ?>
 					<a class="cc-me__btn" href="<?php echo esc_url( rest_url( CC_Fleet_REST::NS . '/me/loans/' . $l->id . '/calendar' ) ); ?>">Add to calendar</a>
@@ -510,7 +513,7 @@ class CC_Fleet_Me {
 					<?php foreach ( $partner as $pb ) : ?><a class="cc-me__btn cc-me__btn--fill" href="<?php echo esc_url( $pb[1] ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $pb[0] ); ?></a><?php endforeach; ?>
 					<?php if ( $wa_link ) : ?><a class="cc-me__btn" href="<?php echo esc_url( $wa_link ); ?>" target="_blank" rel="noopener">WhatsApp the crew</a><?php endif; ?>
 					<?php if ( $can_change ) : ?><button type="button" class="cc-me__btn" data-act="change">Change dates</button><?php endif; ?>
-					<?php if ( 'out' !== $l->status ) : ?><button type="button" class="cc-me__btn cc-me__btn--quiet" data-act="cancel"><?php echo in_array( $l->status, array( 'approved' ), true ) ? 'Ask to cancel' : 'Cancel request'; ?></button><?php endif; ?>
+					<?php if ( in_array( $l->status, array( 'requested', 'waiting', 'approved' ), true ) ) : ?><button type="button" class="cc-me__btn cc-me__btn--quiet" data-act="cancel"><?php echo in_array( $l->status, array( 'approved' ), true ) ? 'Ask to cancel' : 'Cancel request'; ?></button><?php endif; ?>
 				</div>
 				<?php if ( class_exists( 'CC_Fleet_Handoff' ) && 'asked' === CC_Fleet_Handoff::check_state( $l ) ) :
 					$hrec = CC_Fleet_Handoff::receiver( $l );

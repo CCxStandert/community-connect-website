@@ -128,6 +128,7 @@ class CC_Fleet_Install {
 			height_cm smallint(5) unsigned DEFAULT NULL,
 			weight_kg smallint(5) unsigned DEFAULT NULL,
 			rating tinyint(3) unsigned DEFAULT NULL,
+			flags smallint(5) unsigned NOT NULL DEFAULT 0,
 			whatsapp varchar(12) NOT NULL DEFAULT '',
 			notes text NULL,
 			consent_at datetime DEFAULT NULL,
@@ -207,6 +208,7 @@ class CC_Fleet_Install {
 			require_once CC_FLEET_DIR . 'includes/class-returns.php';
 		}
 		CC_Fleet_Returns::create_table( $c ); // Return check-ins (rider rating, bike condition).
+		CC_Fleet_Handover::create_tables( $c ); // Handover checks + repair / settlement cases.
 	}
 
 	public static function add_roles() {
