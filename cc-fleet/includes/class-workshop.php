@@ -1,0 +1,482 @@
+<?php
+/**
+ * The bike shop's side: Woodstock Cycleworks logs in (role "Bike shop") and works through its jobs
+ * at /workshop/: received → quote → (crew approves above the limit) → fixed with the invoice →
+ * the crew collects. Each job hangs off a workshop task (maintenance record) on the bike.
+ *
+ * Logins: crew and the bike shop use a password plus a second step (the Two Factor plugin, when it
+ * is installed); riders keep their My rides links.
+ *
+ * @package cc-fleet
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+class CC_Fleet_Workshop {
+
+	const CAP    = 'cc_workshop';
+	const ROLE   = 'cc_bike_shop';
+	const SLUG   = 'workshop';
+	const STEPS  = array( 'sent' => 'Coming in', 'received' => 'At the shop', 'quoted' => 'Quote waiting for the crew', 'approved' => 'Go ahead', 'fixed' => 'Ready to collect', 'collected' => 'Collected', 'cancelled' => 'Cancelled' );
+
+	public static function init() {
+		add_action( 'init', array( __CLASS__, 'rewrite' ) );
+		add_filter( 'query_vars', function ( $v ) {
+			$v[] = 'cc_fleet_shop';
+			return $v;
+		} );
+		add_action( 'template_redirect', array( __CLASS__, 'page' ), 0 );
+		add_action( 'rest_api_init', array( __CLASS__, 'routes' ) );
+
+		// Logins: the bike shop lands on its jobs; wp-admin only for its own profile (password, two-step).
+		add_filter( 'login_redirect', function ( $to, $requested, $user ) {
+			return $user instanceof WP_User && self::is_shop( $user ) ? self::url() : $to;
+		}, 30, 3 );
+		add_filter( 'woocommerce_login_redirect', function ( $to, $user ) {
+			return $user instanceof WP_User && self::is_shop( $user ) ? self::url() : $to;
+		}, 30, 2 );
+		add_filter( 'woocommerce_prevent_admin_access', function ( $prevent ) {
+			$u = wp_get_current_user();
+			return $u->exists() && self::is_shop( $u ) ? false : $prevent;
+		}, 20 );
+		add_action( 'admin_init', array( __CLASS__, 'keep_shop_out_of_admin' ) );
+		add_filter( 'user_row_actions', array( __CLASS__, 'row_action' ), 10, 2 );
+		add_action( 'admin_post_cc_fleet_shop_invite', array( __CLASS__, 'handle_invite' ) );
+		add_action( 'admin_notices', array( __CLASS__, 'two_step_notice' ) );
+	}
+
+	/* =========================================================
+	 * Tables, role
+	 * ========================================================= */
+
+	public static function table() {
+		return CC_Fleet_Install::table( 'shop_jobs' );
+	}
+
+	public static function create_table( $c ) {
+		$t = self::table();
+		dbDelta( "CREATE TABLE $t (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			maint_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			case_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			bike_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			status varchar(12) NOT NULL DEFAULT 'sent',
+			problem text NULL,
+			rider_pays tinyint(1) NOT NULL DEFAULT 0,
+			quote_amount decimal(10,2) NOT NULL DEFAULT 0,
+			quote_note text NULL,
+			final_amount decimal(10,2) NOT NULL DEFAULT 0,
+			work_note text NULL,
+			invoice_no varchar(60) NOT NULL DEFAULT '',
+			expense_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY maint (maint_id),
+			KEY status (status)
+		) $c;" );
+	}
+
+	public static function add_role() {
+		if ( ! get_role( self::ROLE ) ) {
+			add_role( self::ROLE, 'Bike shop', array( 'read' => true, self::CAP => true ) );
+		}
+		foreach ( array( 'administrator', 'cc_fleet_manager' ) as $r ) {
+			$role = get_role( $r );
+			if ( $role ) {
+				$role->add_cap( self::CAP ); // The crew can open the workshop view too.
+			}
+		}
+	}
+
+	public static function is_shop( WP_User $u ) {
+		return in_array( self::ROLE, (array) $u->roles, true );
+	}
+
+	public static function url() {
+		return home_url( '/' . self::SLUG . '/' );
+	}
+
+	public static function limit() {
+		return (float) CC_Fleet_Settings::get( 'shop_quote_limit' );
+	}
+
+	/* =========================================================
+	 * Jobs
+	 * ========================================================= */
+
+	public static function get( $id ) {
+		global $wpdb;
+		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table() . ' WHERE id = %d', $id ) );
+	}
+
+	public static function for_maint( $maint_id ) {
+		global $wpdb;
+		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE maint_id = %d AND status <> 'cancelled' ORDER BY id DESC LIMIT 1", $maint_id ) );
+	}
+
+	public static function open_jobs() {
+		global $wpdb;
+		return $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE status NOT IN ('collected','cancelled') OR ( status = 'collected' AND updated_at >= %s ) ORDER BY FIELD(status,'quoted','sent','received','approved','fixed','collected'), id ASC", gmdate( 'Y-m-d', strtotime( '-14 days' ) ) ) );
+	}
+
+	private static function set( $id, array $d, $log ) {
+		global $wpdb;
+		$d['updated_at'] = current_time( 'mysql' );
+		$wpdb->update( self::table(), $d, array( 'id' => (int) $id ) );
+		$j = self::get( $id );
+		CC_Fleet_Install::log( 'shop_job', $id, $log, CC_Fleet_Bikes::label( $j->bike_id ) );
+		if ( $j->maint_id ) {
+			CC_Fleet_Install::log( 'bike', $j->bike_id, 'bike shop: ' . $log, 'job #' . $id );
+		}
+		return $j;
+	}
+
+	/** Send a workshop task to the bike shop. */
+	public static function send( $maint_id, $problem = '', $case_id = 0, $rider_pays = 0 ) {
+		global $wpdb;
+		$m = CC_Fleet_Records::get( 'maintenance', $maint_id );
+		if ( ! $m || ! $m->bike_id || CC_Fleet_Bikes::CPT !== get_post_type( $m->bike_id ) ) {
+			return new WP_Error( 'cc_shop', 'Workshop task not found, or it isn’t for a bike.' );
+		}
+		$have = self::for_maint( $maint_id );
+		if ( $have ) {
+			return (int) $have->id;
+		}
+		$now = current_time( 'mysql' );
+		$wpdb->insert( self::table(), array(
+			'maint_id' => (int) $maint_id, 'case_id' => (int) $case_id, 'bike_id' => (int) $m->bike_id, 'status' => 'sent',
+			'problem' => $problem ?: (string) $m->description, 'rider_pays' => $rider_pays ? 1 : 0, 'created_at' => $now, 'updated_at' => $now,
+		) );
+		$id = (int) $wpdb->insert_id;
+		CC_Fleet_Records::save( 'maintenance', array( 'technician' => CC_Fleet_Handover::shop_name() ), $maint_id );
+		CC_Fleet_Install::log( 'shop_job', $id, 'sent to the bike shop', CC_Fleet_Bikes::label( $m->bike_id ) );
+		self::email_shop( 'New job: ' . CC_Fleet_Bikes::label( $m->bike_id ), 'A bike is coming in', array(
+			CC_Fleet_Bikes::label( $m->bike_id ) . ' · ' . CC_Fleet_Bikes::get( $m->bike_id, 'model' ) . ' ' . CC_Fleet_Bikes::get( $m->bike_id, 'size' ),
+			wp_strip_all_tags( $problem ?: (string) $m->description ),
+			'Quotes up to R ' . number_format( self::limit(), 0 ) . ' are approved straight away; above that the crew confirms first.',
+		) );
+		return $id;
+	}
+
+	/** One action on a job, by the shop or the crew. */
+	public static function act( $job, $do, array $in = array() ) {
+		if ( ! $job ) {
+			return new WP_Error( 'cc_shop', 'Job not found.' );
+		}
+		$bike  = CC_Fleet_Bikes::label( $job->bike_id );
+		$money = function ( $k ) use ( $in ) {
+			return round( (float) str_replace( array( ',', 'R', ' ' ), array( '.', '', '' ), (string) ( $in[ $k ] ?? '' ) ), 2 );
+		};
+		switch ( $do ) {
+			case 'received':
+				if ( 'sent' !== $job->status ) {
+					break;
+				}
+				self::set( $job->id, array( 'status' => 'received' ), 'received at the shop' );
+				return 'Marked as received.';
+
+			case 'quote':
+				if ( ! in_array( $job->status, array( 'sent', 'received', 'quoted' ), true ) ) {
+					break;
+				}
+				$a    = $money( 'amount' );
+				$note = sanitize_textarea_field( (string) ( $in['note'] ?? '' ) );
+				if ( $a <= 0 || '' === $note ) {
+					return new WP_Error( 'cc_shop', 'Add the amount and what needs doing.' );
+				}
+				$auto = $a <= self::limit();
+				self::set( $job->id, array( 'status' => $auto ? 'approved' : 'quoted', 'quote_amount' => $a, 'quote_note' => $note ), 'quote R ' . number_format( $a, 2 ) . ( $auto ? ' (within the limit: approved)' : ' (above the limit: crew to approve)' ) );
+				if ( ! $auto ) {
+					CC_Fleet_Emails::wl_crew_note( 'Approve quote: R ' . number_format( $a, 0 ) . ' · ' . $bike, 'A quote needs your yes', array( $bike, $note, 'R ' . number_format( $a, 2 ) . ' is above the R ' . number_format( self::limit(), 0 ) . ' limit.', 'Approve or decline in the crew app.' ), CC_Fleet_App::url() . '#today', 'Open the crew app' );
+				}
+				return $auto ? 'Quote saved and approved (within the R ' . number_format( self::limit(), 0 ) . ' limit). Go ahead.' : 'Quote sent to the crew. You get an email when they say yes.';
+
+			case 'approve':
+			case 'decline':
+				if ( 'quoted' !== $job->status || ! current_user_can( 'manage_cc_fleet' ) ) {
+					break;
+				}
+				$note = sanitize_textarea_field( (string) ( $in['note'] ?? '' ) );
+				self::set( $job->id, array( 'status' => 'approve' === $do ? 'approved' : 'received', 'quote_note' => $job->quote_note . ( $note ? "\nCrew: " . $note : '' ) ), 'approve' === $do ? 'quote approved by the crew' : 'quote declined by the crew' );
+				self::email_shop( ( 'approve' === $do ? 'Go ahead: ' : 'Quote declined: ' ) . $bike, 'approve' === $do ? 'Go ahead with the repair' : 'Please don’t go ahead yet', array_filter( array( $bike, 'Quote: R ' . number_format( (float) $job->quote_amount, 2 ) . ' · ' . $job->quote_note, $note ? 'From the crew: ' . $note : '' ) ) );
+				return 'approve' === $do ? 'Approved. The shop is told to go ahead.' : 'Declined. The shop is told not to go ahead.';
+
+			case 'fixed':
+				if ( ! in_array( $job->status, array( 'approved', 'received' ), true ) ) {
+					break;
+				}
+				$a   = $money( 'amount' );
+				$inv = sanitize_text_field( (string) ( $in['invoice'] ?? '' ) );
+				if ( $a <= 0 ) {
+					return new WP_Error( 'cc_shop', 'Add the final amount of the invoice.' );
+				}
+				if ( 'received' === $job->status && $a > self::limit() ) {
+					return new WP_Error( 'cc_shop', 'Above R ' . number_format( self::limit(), 0 ) . ': send a quote first, the crew approves it.' );
+				}
+				$note = sanitize_textarea_field( (string) ( $in['note'] ?? '' ) );
+				$exp  = self::expense( $job, $a, $inv, $note, $in['file'] ?? null );
+				self::set( $job->id, array( 'status' => 'fixed', 'final_amount' => $a, 'invoice_no' => $inv, 'work_note' => $note, 'expense_id' => is_wp_error( $exp ) ? 0 : (int) $exp ), 'fixed, invoice R ' . number_format( $a, 2 ) );
+				CC_Fleet_Records::save( 'maintenance', array( 'cost' => $a, 'description' => CC_Fleet_Records::get( 'maintenance', $job->maint_id )->description . "\n" . CC_Fleet_Handover::shop_name() . ': ' . $note ), $job->maint_id );
+				CC_Fleet_Emails::wl_crew_note( 'Ready to collect: ' . $bike, 'Ready at ' . CC_Fleet_Handover::shop_name(), array_filter( array( $bike, $note, 'Invoice' . ( $inv ? ' ' . $inv : '' ) . ': R ' . number_format( $a, 2 ) . ( $job->rider_pays ? ' (the rider pays: send them the payment link in the crew app)' : '' ) ) ), CC_Fleet_App::url() . '#today', 'Open the crew app' );
+				return 'Done. The crew is told the bike is ready to collect.' . ( is_wp_error( $exp ) ? ' (The invoice file didn’t attach: ' . $exp->get_error_message() . ' Email it to the crew.)' : '' );
+
+			case 'collected':
+				if ( 'fixed' !== $job->status || ! current_user_can( 'manage_cc_fleet' ) ) {
+					break;
+				}
+				self::set( $job->id, array( 'status' => 'collected' ), 'collected by the crew' );
+				CC_Fleet_Records::save( 'maintenance', array( 'status' => 'completed', 'work_date' => CC_Fleet_Settings::today() ), $job->maint_id );
+				CC_Fleet_Records::sync_bike_state( $job->maint_id );
+				if ( $job->case_id ) {
+					$c = CC_Fleet_Handover::get_case( $job->case_id );
+					if ( $c && $c->liable && (float) $c->amount <= 0 ) {
+						CC_Fleet_Handover::set_case( $c->id, array( 'amount' => (float) $job->final_amount ), 'amount from the shop invoice' );
+					}
+				}
+				CC_Fleet_Handover::sync_done();
+				return 'Collected. ' . ( 'active' === CC_Fleet_Bikes::get( $job->bike_id, 'state' ) ? 'The bike is back in service.' : 'Other tasks are still open on the bike.' );
+
+			case 'cancel':
+				if ( ! current_user_can( 'manage_cc_fleet' ) || in_array( $job->status, array( 'collected', 'cancelled' ), true ) ) {
+					break;
+				}
+				self::set( $job->id, array( 'status' => 'cancelled' ), 'cancelled by the crew' );
+				return 'Cancelled.';
+		}
+		return new WP_Error( 'cc_shop', 'That doesn’t apply to this job right now.' );
+	}
+
+	/** The shop's invoice becomes an expense (unpaid), with the file and who pays it back. */
+	private static function expense( $job, $amount, $invoice, $note, $file ) {
+		if ( ! class_exists( 'CC_Fleet_Expenses' ) ) {
+			return 0;
+		}
+		$case = $job->case_id ? CC_Fleet_Handover::get_case( $job->case_id ) : null;
+		$rider = $job->rider_pays && $case ? CC_Fleet_Riders::get( $case->rider_id ) : null;
+		$id   = CC_Fleet_Expenses::save( array(
+			'exp_date' => CC_Fleet_Settings::today(), 'supplier' => CC_Fleet_Handover::shop_name(), 'invoice_no' => $invoice,
+			'description' => CC_Fleet_Bikes::label( $job->bike_id ) . ': ' . $note, 'category' => 'repair', 'bikes' => array( $job->bike_id ),
+			'amount' => (string) $amount, 'status' => 'unpaid',
+			'recover_amount' => $rider ? (string) $amount : '0', 'recover_from' => $rider ? $rider->name : '',
+		) );
+		if ( ! is_wp_error( $id ) && $file && ! empty( $file['tmp_name'] ) ) {
+			$r = CC_Fleet_Expenses::attach( $id, $file['tmp_name'], $file['name'] );
+			if ( is_wp_error( $r ) ) {
+				return $r;
+			}
+		}
+		return $id;
+	}
+
+	public static function shop_emails() {
+		$out = array();
+		foreach ( get_users( array( 'role' => self::ROLE ) ) as $u ) {
+			$out[] = $u->user_email;
+		}
+		return $out;
+	}
+
+	private static function email_shop( $subject, $headline, array $lines ) {
+		$to = self::shop_emails();
+		if ( ! $to ) {
+			return false;
+		}
+		return CC_Fleet_Emails::send_now( $to, $subject, CC_Fleet_Emails::msg_wl_crew_note( array( 'headline' => $headline, 'lines' => array_values( $lines ), 'link' => self::url(), 'label' => 'Open the job list' ) ) + array( 'kicker' => 'Community Connect · bike shop' ), array( 'type' => 'shop' ) );
+	}
+
+	/** One job as the shop and the crew see it. */
+	public static function row( $j ) {
+		$photos = array();
+		if ( $j->case_id ) {
+			$c = CC_Fleet_Handover::get_case( $j->case_id );
+			foreach ( array( $c ? $c->loan_id : 0, $c ? $c->next_loan_id : 0 ) as $lid ) {
+				foreach ( $lid ? CC_Fleet_Handover::checks_for( $lid ) : array() as $ch ) {
+					foreach ( $ch->photos as $p ) {
+						$photos[] = CC_Fleet_Handover::photo_url( $p );
+					}
+				}
+			}
+		}
+		$ws = class_exists( 'CC_Fleet_Parts' ) ? CC_Fleet_Parts::on_bike( $j->bike_id, 'wheelset' ) : null;
+		$ty = $ws ? CC_Fleet_Parts::tyres_on( $ws->id ) : null;
+		$ph = CC_Fleet_Bikes::photo_ids( $j->bike_id );
+		$e  = $j->expense_id && class_exists( 'CC_Fleet_Expenses' ) ? CC_Fleet_Expenses::get( $j->expense_id ) : null;
+		return array(
+			'id'       => (int) $j->id,
+			'status'   => $j->status,
+			'step'     => self::STEPS[ $j->status ] ?? $j->status,
+			'bike'     => (int) $j->bike_id,
+			'cc'       => (string) CC_Fleet_Bikes::get( $j->bike_id, 'cc_id' ),
+			'model'    => trim( CC_Fleet_Bikes::get( $j->bike_id, 'model' ) . ' ' . CC_Fleet_Bikes::get( $j->bike_id, 'size' ) ),
+			'img'      => $ph ? (string) wp_get_attachment_image_url( $ph[0], 'medium' ) : '',
+			'wheels'   => $ws ? trim( $ws->code . ' ' . $ws->name ) : '',
+			'tyres'    => $ty ? trim( $ty->code . ' ' . $ty->name . ' ' . $ty->size ) : '',
+			'problem'  => (string) $j->problem,
+			'photos'   => $photos,
+			'quote'    => (float) $j->quote_amount,
+			'quoteNote'=> (string) $j->quote_note,
+			'final'    => (float) $j->final_amount,
+			'work'     => (string) $j->work_note,
+			'invoice'  => (string) $j->invoice_no,
+			'file'     => $e && $e->file && current_user_can( 'manage_cc_fleet' ) ? CC_Fleet_Expenses::file_url( $e ) : '',
+			'since'    => mysql2date( 'j M', $j->created_at ),
+			'updated'  => mysql2date( 'j M H:i', $j->updated_at ),
+		);
+	}
+
+	/* =========================================================
+	 * The page and its REST
+	 * ========================================================= */
+
+	public static function rewrite() {
+		add_rewrite_rule( '^' . self::SLUG . '/?$', 'index.php?cc_fleet_shop=1', 'top' );
+	}
+
+	public static function page() {
+		$q = get_query_var( 'cc_fleet_shop' ) ?: ( isset( $_GET['cc_fleet_shop'] ) ? '1' : '' ); // phpcs:ignore
+		if ( ! $q ) {
+			return;
+		}
+		nocache_headers();
+		header( 'X-Robots-Tag: noindex, nofollow' );
+		if ( ! is_user_logged_in() ) {
+			wp_safe_redirect( wp_login_url( self::url() ) );
+			exit;
+		}
+		if ( ! current_user_can( self::CAP ) ) {
+			status_header( 403 );
+			CC_Fleet_App::shell_public( '<div class="cx-blank"><h1>Workshop</h1><p>This page is for our bike shop.</p></div>', '', array() );
+			exit;
+		}
+		$gate = self::two_step_gate();
+		if ( $gate ) {
+			CC_Fleet_App::shell_public( $gate, '', array() );
+			exit;
+		}
+		$u = wp_get_current_user();
+		CC_Fleet_App::shell_public( '<div id="cx-app"><p class="cx-loading">Loading…</p></div>', 'shop.js', array(
+			'rest'    => esc_url_raw( rest_url( CC_Fleet_REST::NS . '/shop/' ) ),
+			'nonce'   => wp_create_nonce( 'wp_rest' ),
+			'me'      => $u->display_name,
+			'shop'    => CC_Fleet_Handover::shop_name(),
+			'limit'   => self::limit(),
+			'crew'    => current_user_can( 'manage_cc_fleet' ),
+			'crewUrl' => CC_Fleet_App::url(),
+			'profile' => admin_url( 'profile.php' ),
+			'logout'  => wp_logout_url( self::url() ),
+		), 'CC Workshop' );
+		exit;
+	}
+
+	public static function routes() {
+		$ns   = CC_Fleet_REST::NS;
+		$perm = function () {
+			return current_user_can( self::CAP ) && ! self::two_step_missing( wp_get_current_user() );
+		};
+		register_rest_route( $ns, '/shop/state', array( 'methods' => 'GET', 'permission_callback' => $perm, 'callback' => array( __CLASS__, 'api_state' ) ) );
+		register_rest_route( $ns, '/shop/action', array( 'methods' => 'POST', 'permission_callback' => $perm, 'callback' => array( __CLASS__, 'api_action' ) ) );
+	}
+
+	public static function api_state() {
+		$jobs = array_map( array( __CLASS__, 'row' ), self::open_jobs() );
+		return rest_ensure_response( array( 'today' => CC_Fleet_Settings::today(), 'jobs' => $jobs, 'limit' => self::limit() ) );
+	}
+
+	public static function api_action( WP_REST_Request $req ) {
+		$files = $req->get_file_params();
+		$res   = self::act( self::get( (int) $req->get_param( 'id' ) ), sanitize_key( (string) $req->get_param( 'do' ) ), array(
+			'amount' => $req->get_param( 'amount' ), 'note' => $req->get_param( 'note' ), 'invoice' => $req->get_param( 'invoice' ), 'file' => $files['file'] ?? null,
+		) );
+		if ( is_wp_error( $res ) ) {
+			return new WP_REST_Response( array( 'ok' => false, 'msg' => $res->get_error_message() ), 400 );
+		}
+		return new WP_REST_Response( array( 'ok' => true, 'msg' => $res ) );
+	}
+
+	/* =========================================================
+	 * Logins: welcome email for the shop, two-step for crew + shop
+	 * ========================================================= */
+
+	public static function keep_shop_out_of_admin() {
+		$u = wp_get_current_user();
+		if ( ! $u->exists() || ! self::is_shop( $u ) || wp_doing_ajax() ) {
+			return;
+		}
+		global $pagenow;
+		if ( in_array( $pagenow, array( 'profile.php', 'admin-post.php', 'admin-ajax.php' ), true ) ) {
+			return;
+		}
+		wp_safe_redirect( self::url() );
+		exit;
+	}
+
+	public static function row_action( $actions, $user ) {
+		if ( current_user_can( 'create_users' ) && self::is_shop( $user ) ) {
+			$sent = get_user_meta( $user->ID, 'cc_crew_invited', true );
+			$actions['cc_shop_invite'] = '<a href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=cc_fleet_shop_invite&user=' . $user->ID ), 'cc_fleet_shop_invite_' . $user->ID ) ) . '">' . esc_html( $sent ? 'Send welcome email again (last ' . mysql2date( 'j M', $sent ) . ')' : 'Send welcome email' ) . '</a>';
+		}
+		return $actions;
+	}
+
+	public static function handle_invite() {
+		$id = (int) ( $_GET['user'] ?? 0 ); // phpcs:ignore
+		if ( ! current_user_can( 'create_users' ) ) {
+			wp_die( 'Not allowed.', 403 );
+		}
+		check_admin_referer( 'cc_fleet_shop_invite_' . $id );
+		$user = get_userdata( $id );
+		$key  = $user && self::is_shop( $user ) ? get_password_reset_key( $user ) : new WP_Error( 'cc', 'Not a bike shop account.' );
+		if ( ! is_wp_error( $key ) ) {
+			$set  = network_site_url( 'wp-login.php?action=rp&key=' . $key . '&login=' . rawurlencode( $user->user_login ), 'login' );
+			$sent = CC_Fleet_Emails::send_now( $user->user_email, 'Your Community Connect workshop login', array(
+				'kicker' => 'Bike shop · welcome', 'headline' => 'Welcome, ' . strtok( $user->display_name, ' ' ) . '.', 'subline' => 'Your Community Connect workshop login is ready.',
+				'preheader' => 'Set your password and see our bikes’ jobs',
+				'blocks' => array(
+					array( 'p', 'When one of our bikes needs you, it shows up in your job list: what’s wrong, photos from the riders, the wheels and tyres on it. You mark it received, send a quote (up to R ' . number_format( self::limit(), 0 ) . ' is approved straight away), and mark it fixed with the invoice. We get a message when it’s ready to collect.' ),
+					array( 'details', 'Your login', array( array( 'Username', $user->user_login ), array( 'Job list', preg_replace( '#^https?://#', '', self::url() ) ) ) ),
+					array( 'steps', 'Getting started', array( 'Tap “Set my password” and choose a strong password.', 'Log in: you land on your job list.', class_exists( 'Two_Factor_Core' ) ? 'Set up the two-step login (an authenticator app on your phone) when it asks.' : 'Keep your password to yourself; each person at the shop can have their own login.' ) ),
+					array( 'buttons', array( array( 'Set my password', $set, true ), array( 'Open the job list', self::url(), false ) ) ),
+					array( 'small', 'The set-password link works for 24 hours. After that, use “Lost your password?” on the login page.' ),
+				),
+				'footer' => 'crew',
+			), array( 'type' => 'shop_welcome' ) );
+			if ( $sent ) {
+				update_user_meta( $user->ID, 'cc_crew_invited', current_time( 'mysql' ) );
+			}
+			$key = $sent ? true : new WP_Error( 'cc_mail', 'The email didn’t go out. Check WP Mail SMTP.' );
+		}
+		set_transient( 'cc_fleet_crew_notice_' . get_current_user_id(), is_wp_error( $key ) ? array( 'error', $key->get_error_message() ) : array( 'success', 'Welcome email sent to ' . $user->user_email . '.' ), 60 );
+		wp_safe_redirect( wp_get_referer() ?: admin_url( 'users.php' ) );
+		exit;
+	}
+
+	/** Crew and the bike shop must use a second step when the Two Factor plugin is installed. */
+	public static function needs_two_step( WP_User $u ) {
+		return $u->has_cap( 'manage_cc_fleet' ) || $u->has_cap( self::CAP );
+	}
+
+	public static function two_step_missing( $u ) {
+		if ( ! class_exists( 'Two_Factor_Core' ) || ! CC_Fleet_Settings::get( 'require_two_step' ) || ! ( $u instanceof WP_User ) || ! $u->exists() || ! self::needs_two_step( $u ) ) {
+			return false;
+		}
+		return ! Two_Factor_Core::is_user_using_two_factor( $u->ID );
+	}
+
+	/** The page shown instead of the app until a second step is set up. */
+	public static function two_step_gate() {
+		if ( ! self::two_step_missing( wp_get_current_user() ) ) {
+			return '';
+		}
+		return '<div class="cx-blank"><p class="m">[One more step]</p><h1>Two-step login</h1><p>To keep riders’ details safe, the crew and our bike shop log in with a password <b>and</b> a code from your phone. It takes a minute.</p>'
+			. '<ol><li>Install an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password…).</li><li>Open your profile, find “Two-Factor Options”, tick <b>Authenticator App</b> and scan the QR code.</li><li>Save, then come back here.</li></ol>'
+			. '<p><a class="b1" href="' . esc_url( admin_url( 'profile.php#two-factor-options' ) ) . '">Set it up on my profile</a></p><p class="mute">Also tick “Backup codes” and keep them somewhere safe, in case you lose your phone.</p></div>';
+	}
+
+	public static function two_step_notice() {
+		$u = wp_get_current_user();
+		if ( self::two_step_missing( $u ) ) {
+			echo '<div class="notice notice-warning"><p><strong>Set up your two-step login.</strong> The crew app and the workshop stay locked until you do: <a href="' . esc_url( admin_url( 'profile.php#two-factor-options' ) ) . '">Two-Factor Options on your profile</a> → Authenticator App.</p></div>';
+		}
+	}
+}

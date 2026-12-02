@@ -56,6 +56,20 @@ Install an SMTP plugin (e.g. WP Mail SMTP) and send through a real mailbox
 - Fleet grids refresh their status pills from the API after load, so full-page caching is safe.
   Don't cache `/wp-json/cc/v1/*` (responses already send `no-store`).
 
+## 0.31.0: Workshop login for the bike shop, two-step login for crew
+
+- New role **Bike shop** (Users → Add → role "Bike shop", then "Send welcome email" on the Users list).
+  They land on **/workshop/**: Coming in → At the shop → quote (up to the limit, default R 1 000, is
+  approved straight away; above it the crew approves in the crew app) → fixed with the final amount,
+  invoice number and the invoice file → the crew marks it collected and the bike is back in service.
+  The invoice becomes an unpaid expense (with "recover from" the rider when they pay).
+- Jobs come from: approved workshop requests and repairs from handovers, brakes/headset/bearings No
+  in the return check, and "To the shop" on any workshop task in the crew app.
+- The shop only sees the bike, the problem, wheels/tyres codes and the riders' check photos; never
+  riders' names or contact details. It can't open wp-admin apart from its own profile.
+- **Two-step login**: with the *Two Factor* plugin installed, the crew app and the workshop stay locked
+  until the person has an authenticator app set up (setting "Two-step login for crew and bike shop").
+
 ## 0.30.1: Woodstock Cycleworks details, new agreement version
 
 Bike shop defaults: Woodstock Cycleworks, 321 Lower Main Road, Observatory, 7925 · 021 461 5634 ·

@@ -155,11 +155,15 @@ class CC_Fleet_Handover {
 
 	public static function photo_dir() {
 		$up  = wp_upload_dir();
-		$dir = trailingslashit( $up['basedir'] ) . 'cc-fleet-private';
+		$dir = trailingslashit( $up['basedir'] ) . 'cc-fleet-private/checks';
 		if ( ! is_dir( $dir ) ) {
 			wp_mkdir_p( $dir );
-			file_put_contents( $dir . '/.htaccess', "Require all denied\nDeny from all\n" ); // phpcs:ignore
-			file_put_contents( $dir . '/index.php', "<?php // Silence.\n" ); // phpcs:ignore
+		}
+		if ( class_exists( 'CC_Fleet_Expenses' ) ) {
+			CC_Fleet_Expenses::dir(); // Writes the deny-all .htaccess for cc-fleet-private/.
+		}
+		if ( ! file_exists( $dir . '/index.php' ) ) {
+			@file_put_contents( $dir . '/index.php', "<?php // Silence.\n" ); // phpcs:ignore
 		}
 		return $dir;
 	}
@@ -605,6 +609,7 @@ class CC_Fleet_Handover {
 		$mid = is_wp_error( $m ) ? 0 : (int) $m;
 		if ( $mid ) {
 			CC_Fleet_Records::sync_bike_state( $mid );
+			CC_Fleet_Workshop::send( $mid, ( $case->items ? self::items_label( $case->items ) . ': ' : '' ) . $case->note . ( $note ? "\nCrew: " . $note : '' ), $case->id, $case->liable );
 		}
 		self::set_case( $case->id, array( 'status' => 'approved', 'maint_id' => $mid, 'crew_note' => (string) $note ), 'approved' . ( $note ? ': ' . $note : '' ) );
 		$loan = CC_Fleet_Loans::get( $case->loan_id );
@@ -770,7 +775,10 @@ class CC_Fleet_Handover {
 		$crew = function () {
 			return class_exists( 'CC_Fleet_App' ) && CC_Fleet_App::allowed();
 		};
-		register_rest_route( $ns, '/app/photo/(?P<id>[a-z0-9]{24}\.(?:jpg|png|webp))', array( 'methods' => 'GET', 'callback' => array( __CLASS__, 'api_photo' ), 'permission_callback' => $crew ) );
+		$see  = function () {
+			return ( class_exists( 'CC_Fleet_App' ) && CC_Fleet_App::allowed() ) || current_user_can( CC_Fleet_Workshop::CAP );
+		};
+		register_rest_route( $ns, '/app/photo/(?P<id>[a-z0-9]{24}\.(?:jpg|png|webp))', array( 'methods' => 'GET', 'callback' => array( __CLASS__, 'api_photo' ), 'permission_callback' => $see ) );
 		register_rest_route( $ns, '/app/case', array( 'methods' => 'POST', 'callback' => array( __CLASS__, 'api_case' ), 'permission_callback' => $crew ) );
 	}
 

@@ -209,6 +209,7 @@ class CC_Fleet_Install {
 		}
 		CC_Fleet_Returns::create_table( $c ); // Return check-ins (rider rating, bike condition).
 		CC_Fleet_Handover::create_tables( $c ); // Handover checks + repair / settlement cases.
+		CC_Fleet_Workshop::create_table( $c ); // Bike shop jobs.
 	}
 
 	public static function add_roles() {
@@ -225,6 +226,7 @@ class CC_Fleet_Install {
 				$admin->add_cap( $cap );
 			}
 		}
+		CC_Fleet_Workshop::add_role(); // Bike shop login; crew can open the workshop view.
 	}
 
 	/** One-off: rewrite riders' phone numbers as +<country><number> (South Africa when no code was given). Unreadable ones stay as they were. */

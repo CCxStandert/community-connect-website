@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       CC Fleet
  * Description:       Community Connect fleet backend: bikes, riders, loans, availability calendar, request form, workshop log, stock, events calendar, notes, emails and calendar feeds.
- * Version:           0.30.1
+ * Version:           0.31.0
  * Requires at least: 6.4
  * Requires PHP:      8.0
  * Author:            Community Connect NPC
@@ -12,8 +12,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CC_FLEET_VERSION', '0.30.1' );
-define( 'CC_FLEET_DB_VERSION', '23' );
+define( 'CC_FLEET_VERSION', '0.31.0' );
+define( 'CC_FLEET_DB_VERSION', '24' );
 define( 'CC_FLEET_FILE', __FILE__ );
 define( 'CC_FLEET_DIR', plugin_dir_path( __FILE__ ) );
 define( 'CC_FLEET_URL', plugin_dir_url( __FILE__ ) );
@@ -37,6 +37,7 @@ require_once CC_FLEET_DIR . 'includes/class-me.php';
 require_once CC_FLEET_DIR . 'includes/class-handoff.php';
 require_once CC_FLEET_DIR . 'includes/class-handover.php';
 require_once CC_FLEET_DIR . 'includes/class-pay.php';
+require_once CC_FLEET_DIR . 'includes/class-workshop.php';
 require_once CC_FLEET_DIR . 'includes/class-ical.php';
 require_once CC_FLEET_DIR . 'includes/class-cron.php';
 require_once CC_FLEET_DIR . 'includes/class-frontend.php';
@@ -66,6 +67,7 @@ add_action( 'plugins_loaded', function () {
 	CC_Fleet_Me::init();
 	CC_Fleet_Handoff::init();
 	CC_Fleet_Handover::init();
+	CC_Fleet_Workshop::init();
 	CC_Fleet_Ical::init();
 	CC_Fleet_Cron::init();
 	CC_Fleet_Waitlist::init();

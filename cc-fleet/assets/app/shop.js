@@ -1,0 +1,133 @@
+/* CC workshop: the bike shop's job list. Vanilla JS; talks to cc-fleet/v1/shop/*. */
+(function () {
+  'use strict';
+  var C = window.CCX || {};
+  var root = document.getElementById('cx-app');
+  var S = null, busy = false, sheetEl = null;
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function money(n) { return 'R ' + Number(n || 0).toLocaleString('en-ZA', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
+  function api(path, form) {
+    var opt = { credentials: 'same-origin', headers: { 'X-WP-Nonce': C.nonce } };
+    if (form) { opt.method = 'POST'; opt.body = form; }
+    return fetch(C.rest + path, opt).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (r.status === 401 || r.status === 403) j.msg = j.msg || 'Your login ran out. Reload the page and log in again.';
+        if (!r.ok) throw new Error(j.msg || j.message || ('Error ' + r.status));
+        return j;
+      });
+    });
+  }
+  function load() { return api('state').then(function (j) { S = j; render(); }); }
+  function job(id) { for (var i = 0; i < S.jobs.length; i++) if (S.jobs[i].id === id) return S.jobs[i]; return null; }
+
+  var COLS = [
+    ['Coming in', ['sent'], 'Bikes the crew is bringing over.'],
+    ['At the shop', ['received', 'approved'], 'Received: quote it, or fix it if it’s small.'],
+    ['Waiting for the crew', ['quoted'], 'Above ' + money(C.limit) + ': the crew confirms first.'],
+    ['Ready to collect', ['fixed'], 'Done. The crew picks it up.']
+  ];
+
+  function card(j) {
+    var sub = j.status === 'approved' ? 'Go ahead · ' + money(j.quote) : j.status === 'quoted' ? 'Quote ' + money(j.quote) : j.status === 'fixed' ? 'Invoice ' + money(j.final) : 'Since ' + j.since;
+    return '<button type="button" class="ln' + (j.status === 'approved' ? ' hot' : '') + '" data-job="' + j.id + '"><b>' + esc(j.cc) + '</b> · ' + esc(j.model) +
+      '<span class="sub">' + esc(j.problem.split('\n')[0]).slice(0, 140) + '</span><span class="sub m">' + esc(sub) + ' →</span></button>';
+  }
+
+  function render() {
+    var open = S.jobs.filter(function (j) { return j.status !== 'collected'; });
+    var go = S.jobs.filter(function (j) { return j.status === 'approved'; }).length;
+    var h = '<header class="cx-top"><div class="cx-top__row"><span class="cx-brand">community<br>connect <small>× ' + esc(C.shop) + '</small></span><span class="m mute">' + esc(C.me) + '</span></div></header><main>';
+    h += '<section class="hd"><div><p class="m" style="margin:0 0 8px">[' + open.length + ' open ' + (open.length === 1 ? 'job' : 'jobs') + ']</p><h1>Workshop</h1></div><p>' +
+      (go ? go + ' ready to go ahead. ' : '') + 'Quotes up to ' + esc(money(C.limit)) + ' are approved straight away.</p></section>';
+    h += '<section class="cols">';
+    COLS.forEach(function (c) {
+      var list = open.filter(function (j) { return c[1].indexOf(j.status) > -1; });
+      h += '<div class="col' + (c[1].indexOf('approved') > -1 && go ? ' pink' : '') + '"><p class="m lab">[' + esc(c[0]) + ' · ' + list.length + ']</p><p class="mute" style="margin:-4px 0 10px;font-size:13px">' + esc(c[2]) + '</p>' +
+        (list.length ? list.map(card).join('') : '<p class="empty">Nothing here.</p>') + '</div>';
+    });
+    h += '</section>';
+    var done = S.jobs.filter(function (j) { return j.status === 'collected'; });
+    if (done.length) h += '<section class="sec"><p class="m lab">[Collected · last 14 days]</p>' + done.map(card).join('') + '</section>';
+    h += '</main><footer class="foot m"><a href="#" data-reload>Refresh</a><a href="' + esc(C.profile) + '">Password &amp; two-step login</a>' + (C.crew ? '<a href="' + esc(C.crewUrl) + '">Crew app</a>' : '') + '<a href="' + esc(C.logout) + '">Log out</a></footer>';
+    root.innerHTML = h;
+  }
+
+  function sheet(html) {
+    close();
+    sheetEl = document.createElement('div');
+    sheetEl.className = 'veil';
+    sheetEl.innerHTML = '<div class="sheet" role="dialog" aria-modal="true"><button type="button" class="x" data-close aria-label="Close">×</button>' + html + '</div>';
+    document.body.appendChild(sheetEl);
+    document.body.style.overflow = 'hidden';
+  }
+  function close() { if (sheetEl) { sheetEl.remove(); sheetEl = null; document.body.style.overflow = ''; } }
+
+  function jobSheet(id) {
+    var j = job(id); if (!j) return;
+    var h = '<p class="m">[Job #' + j.id + ' · ' + esc(j.step) + ']</p><h2>' + esc(j.cc + ' ' + j.model) + '</h2>';
+    if (j.img) h += '<img src="' + esc(j.img) + '" alt="" style="display:block;width:100%;max-height:200px;object-fit:cover;margin-top:10px;border:1px solid #141217;border-radius:10px">';
+    h += '<dl class="kv"><dt class="m">Problem</dt><dd>' + esc(j.problem).replace(/\n/g, '<br>') + '</dd>' + (j.wheels ? '<dt class="m">Wheels</dt><dd>' + esc(j.wheels) + '</dd>' : '') + (j.tyres ? '<dt class="m">Tyres</dt><dd>' + esc(j.tyres) + '</dd>' : '') +
+      (j.quote ? '<dt class="m">Quote</dt><dd>' + money(j.quote) + ' · ' + esc(j.quoteNote).replace(/\n/g, '<br>') + '</dd>' : '') + (j.final ? '<dt class="m">Invoice</dt><dd>' + money(j.final) + (j.invoice ? ' · ' + esc(j.invoice) : '') + '</dd>' : '') + '</dl>';
+    if (j.photos.length) h += '<p class="m" style="margin:0 0 6px">[Photos from the riders]</p><div>' + j.photos.map(function (u) { return '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="" style="width:84px;height:84px;object-fit:cover;border:1px solid #141217;border-radius:8px;margin:0 6px 6px 0"></a>'; }).join('') + '</div>';
+    h += '<p class="note wax">All our bikes run waxed chains: please don’t oil the chain. Re-wax or leave it for us.</p>';
+    if (j.status === 'sent') h += '<div class="acts"><button class="b1" data-do="received" data-id="' + j.id + '">The bike is here</button></div>';
+    if (j.status === 'sent' || j.status === 'received') {
+      h += '<form class="acts" data-form="quote" data-id="' + j.id + '"><p class="m" style="margin:12px 0 0">[Quote]</p>' +
+        '<input type="text" name="amount" inputmode="decimal" placeholder="Amount in rand, e.g. 650" required>' +
+        '<textarea name="note" rows="3" placeholder="What needs doing (parts and labour)" required></textarea>' +
+        '<button class="b1" type="submit">Send the quote</button><p class="m mute" style="margin:0">Up to ' + esc(money(C.limit)) + ': approved straight away.</p></form>';
+    }
+    if (j.status === 'approved' || j.status === 'received') {
+      h += '<form class="acts" data-form="fixed" data-id="' + j.id + '"><p class="m" style="margin:12px 0 0">[' + (j.status === 'received' ? 'Small fix? Done straight away (up to ' + esc(money(C.limit)) + ')' : 'Fixed') + ']</p>' +
+        '<input type="text" name="amount" inputmode="decimal" placeholder="Final invoice amount in rand" required' + (j.quote ? ' value="' + j.quote + '"' : '') + '>' +
+        '<input type="text" name="invoice" placeholder="Invoice number">' +
+        '<textarea name="note" rows="3" placeholder="What was done" required></textarea>' +
+        '<label class="b2" style="cursor:pointer">Add the invoice (PDF or photo)<input type="file" name="file" accept="application/pdf,image/*" hidden></label><p class="m mute" data-file style="margin:0"></p>' +
+        '<button class="b1" type="submit">It’s fixed: ready to collect</button></form>';
+    }
+    if (j.status === 'quoted') h += '<p class="note">Waiting for the crew to approve the quote. You get an email.</p>';
+    if (j.status === 'fixed') h += '<p class="note">Ready. The crew collects it.</p>';
+    sheet(h);
+  }
+
+  function toast(msg, err) {
+    var old = document.querySelector('.toast'); if (old) old.remove();
+    var t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.setAttribute('role', 'status'); t.textContent = msg;
+    document.body.appendChild(t); setTimeout(function () { t.remove(); }, 5000);
+  }
+
+  function run(form, btn) {
+    if (busy) return; busy = true;
+    if (btn) { btn.disabled = true; btn.dataset.label = btn.textContent; btn.textContent = 'Saving…'; }
+    api('action', form).then(function (j) { close(); toast(j.msg); return load(); })
+      .catch(function (e) { toast(e.message, true); if (btn) { btn.disabled = false; btn.textContent = btn.dataset.label; } })
+      .then(function () { busy = false; });
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-job],[data-close],[data-do],[data-reload]');
+    if (!t) { if (e.target === sheetEl) close(); return; }
+    if (t.dataset.job) return jobSheet(+t.dataset.job);
+    if (t.hasAttribute('data-close')) return close();
+    if (t.hasAttribute('data-reload')) { e.preventDefault(); return load().then(function () { toast('Up to date.'); }); }
+    if (t.dataset.do) { var f = new FormData(); f.append('id', t.dataset.id); f.append('do', t.dataset.do); return run(f, t); }
+  });
+  document.addEventListener('change', function (e) {
+    if (e.target.name === 'file') { var p = e.target.closest('form').querySelector('[data-file]'); if (p) p.textContent = e.target.files[0] ? e.target.files[0].name : ''; }
+  });
+  document.addEventListener('submit', function (e) {
+    var f = e.target.closest('form[data-form]'); if (!f) return;
+    e.preventDefault();
+    var fd = new FormData(f); fd.append('id', f.dataset.id); fd.append('do', f.dataset.form);
+    run(fd, f.querySelector('button[type=submit]'));
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && S && !sheetEl && !busy) load(); });
+
+  load().catch(function (e) { root.innerHTML = '<div class="cx-blank"><h1>Workshop</h1><p>' + esc(e.message) + '</p><p><a href="">Try again</a></p></div>'; });
+})();

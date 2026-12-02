@@ -875,6 +875,8 @@ class CC_Fleet_Admin {
 			'shop_address'         => array( 'Bike shop address', 'text', 'Riders get this when the crew approves a drop-off.' ),
 			'shop_phone'           => array( 'Bike shop phone', 'text', '' ),
 			'shop_hours'           => array( 'Bike shop hours', 'text', 'e.g. Mon–Fri 8:00–17:00, Sat 8:30–12:00' ),
+			'shop_quote_limit'     => array( 'Bike shop: approve quotes up to (R)', 'number', 'Quotes above this wait for a yes from the crew in the crew app.' ),
+			'require_two_step'     => array( 'Two-step login for crew and bike shop', 'checkbox', 'With the Two Factor plugin installed, the crew app and the workshop stay locked until the person has set up an authenticator app.' ),
 			'clean_fee'            => array( 'Wash & re-wax fee (R)', 'number', 'Offered to a rider who handed a bike over not clean or waxed. Paid online through Yoco.' ),
 			'instagram_handle'     => array( 'Instagram handle', 'text', 'Used in emails, without the @.' ),
 			'whatsapp_number'      => array( 'Crew WhatsApp number', 'text', 'With country code, e.g. +27 82 123 4567. Riders get a button to message this number after requesting, which confirms their number has WhatsApp.' ),
@@ -916,7 +918,7 @@ class CC_Fleet_Admin {
 		$out = array();
 		foreach ( CC_Fleet_Settings::defaults() as $k => $default ) {
 			if ( is_int( $default ) ) {
-				$out[ $k ] = in_array( $k, array( 'same_day_handoff', 'requests_hold_dates', 'delete_data_on_uninstall', 'review_rider_emails' ), true ) ? ( empty( $in[ $k ] ) ? 0 : 1 ) : max( 0, (int) ( $in[ $k ] ?? $default ) );
+				$out[ $k ] = in_array( $k, array( 'same_day_handoff', 'requests_hold_dates', 'delete_data_on_uninstall', 'review_rider_emails', 'require_two_step' ), true ) ? ( empty( $in[ $k ] ) ? 0 : 1 ) : max( 0, (int) ( $in[ $k ] ?? $default ) );
 			} elseif ( 'race_terms' === $k ) {
 				$out[ $k ] = trim( sanitize_textarea_field( $in[ $k ] ?? '' ) ) ?: $default;
 			} elseif ( 'book_until' === $k ) {

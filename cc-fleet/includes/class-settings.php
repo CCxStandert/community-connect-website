@@ -35,6 +35,8 @@ class CC_Fleet_Settings {
 			'shop_address'         => '321 Lower Main Road, Observatory, 7925',
 			'shop_phone'           => '021 461 5634',
 			'shop_hours'           => 'Mon–Fri 9:00–17:00, Sat 9:30–13:00',
+			'shop_quote_limit'     => 1000,    // Rand: bike shop quotes up to this are approved straight away.
+			'require_two_step'     => 1,       // Crew + bike shop need the Two Factor plugin's second step (when it's installed).
 			'clean_fee'            => 150,     // Rand: what a rider pays when they accept to cover a missed wash & re-wax.
 			'base_contact'         => '',      // Who to call at the base, e.g. “Julian · +27 76 223 0218”.
 			'instagram_handle'     => 'cc_x_standert',

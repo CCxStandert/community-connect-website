@@ -41,7 +41,8 @@ class CC_Fleet_App {
 
 	public static function allowed( $user_id = 0 ) {
 		$user_id = $user_id ?: get_current_user_id();
-		return $user_id && user_can( $user_id, 'manage_cc_fleet' ) && in_array( (int) $user_id, self::users(), true );
+		return $user_id && user_can( $user_id, 'manage_cc_fleet' ) && in_array( (int) $user_id, self::users(), true )
+			&& ! CC_Fleet_Workshop::two_step_missing( get_userdata( $user_id ) );
 	}
 
 	public static function url() {
@@ -122,21 +123,32 @@ class CC_Fleet_App {
 			self::shell( '<div class="cx-blank"><h1>Crew app</h1><p>' . esc_html( $msg ) . '</p><p><a href="' . esc_url( admin_url( 'admin.php?page=cc-fleet' ) ) . '">Fleet Manager</a></p></div>', false );
 			exit;
 		}
+		$gate = CC_Fleet_Workshop::two_step_gate();
+		if ( $gate ) {
+			self::shell( $gate, false );
+			exit;
+		}
 		self::shell( '<div id="cx-app"><p class="cx-loading">Loading…</p></div>', true );
 		exit;
 	}
 
 	private static function shell( $body, $app ) {
-		$v   = CC_FLEET_VERSION;
-		$u   = wp_get_current_user();
-		$cfg = array(
-			'rest'   => esc_url_raw( rest_url( self::NS . '/app/' ) ),
-			'nonce'  => wp_create_nonce( 'wp_rest' ),
-			'admin'  => esc_url_raw( admin_url() ),
-			'me'     => $u->display_name,
-			'logout' => wp_logout_url( self::url() ),
-			'checks' => self::CHECKS,
-		);
+		$u = wp_get_current_user();
+		self::shell_public( $body, $app ? 'app.js' : '', $app ? array(
+			'rest'     => esc_url_raw( rest_url( self::NS . '/app/' ) ),
+			'shopRest' => esc_url_raw( rest_url( self::NS . '/shop/' ) ),
+			'shopUrl'  => CC_Fleet_Workshop::url(),
+			'nonce'    => wp_create_nonce( 'wp_rest' ),
+			'admin'    => esc_url_raw( admin_url() ),
+			'me'       => $u->display_name,
+			'logout'   => wp_logout_url( self::url() ),
+			'checks'   => self::CHECKS,
+		) : array() );
+	}
+
+	/** The bare page both apps (crew, workshop) are drawn in. */
+	public static function shell_public( $body, $script, array $cfg, $title = 'CC Crew' ) {
+		$v = CC_FLEET_VERSION;
 		?><!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
@@ -144,17 +156,17 @@ class CC_Fleet_App {
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#141217">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="CC Crew">
-<title>CC Crew</title>
-<link rel="manifest" href="<?php echo esc_url( home_url( '/' . self::SLUG . '/manifest.json' ) ); ?>">
+<meta name="apple-mobile-web-app-title" content="<?php echo esc_attr( $title ); ?>">
+<title><?php echo esc_html( $title ); ?></title>
+<?php if ( 'CC Crew' === $title ) : ?><link rel="manifest" href="<?php echo esc_url( home_url( '/' . self::SLUG . '/manifest.json' ) ); ?>"><?php endif; ?>
 <link rel="icon" href="<?php echo esc_url( CC_FLEET_URL . 'assets/app/icon.svg' ); ?>">
 <link rel="apple-touch-icon" href="<?php echo esc_url( CC_FLEET_URL . 'assets/app/icon.png' ); ?>">
 <link rel="stylesheet" href="<?php echo esc_url( CC_FLEET_URL . 'assets/app/app.css?v=' . $v ); ?>">
 </head><body>
 <?php echo $body; // phpcs:ignore ?>
-<?php if ( $app ) : ?>
+<?php if ( $script ) : ?>
 <script>window.CCX=<?php echo wp_json_encode( $cfg ); ?>;</script>
-<script src="<?php echo esc_url( CC_FLEET_URL . 'assets/app/app.js?v=' . $v ); ?>"></script>
+<script src="<?php echo esc_url( CC_FLEET_URL . 'assets/app/' . $script . '?v=' . $v ); ?>"></script>
 <?php endif; ?>
 </body></html>
 		<?php
@@ -313,6 +325,7 @@ class CC_Fleet_App {
 					'type' => (string) $m->type,
 					'date' => (string) $m->work_date,
 					'what' => (string) $m->description,
+					'shop' => ( $sj = CC_Fleet_Workshop::for_maint( $m->id ) ) ? $sj->status : '',
 				);
 			}
 		}
@@ -337,6 +350,8 @@ class CC_Fleet_App {
 			'base'    => (string) CC_Fleet_Settings::get( 'base_address' ),
 			'review'  => (bool) CC_Fleet_Settings::get( 'review_rider_emails' ),
 			'cases'   => $cases,
+			'shopJobs'=> array_map( array( 'CC_Fleet_Workshop', 'row' ), CC_Fleet_Workshop::open_jobs() ),
+			'limit'   => CC_Fleet_Workshop::limit(),
 			'shop'    => CC_Fleet_Handover::shop_name(),
 			'pay'     => CC_Fleet_Pay::available(),
 		) );
@@ -422,6 +437,14 @@ class CC_Fleet_App {
 				$msg = array( 'clean' => 'Marked clean.', 'lube' => 'Chain waxed.', 'check' => 'Marked checked.' )[ $what ];
 				break;
 
+			case 'to_shop':
+				$res = CC_Fleet_Workshop::send( $id );
+				if ( is_wp_error( $res ) ) {
+					return self::fail( $res->get_error_message() );
+				}
+				$msg = 'Sent to ' . CC_Fleet_Handover::shop_name() . '. They see it in their job list.';
+				break;
+
 			case 'job_done':
 				$m = CC_Fleet_Records::get( 'maintenance', $id );
 				if ( ! $m ) {
@@ -499,6 +522,7 @@ class CC_Fleet_App {
 			if ( ! is_wp_error( $m ) ) {
 				$maint = (int) $m;
 				CC_Fleet_Records::sync_bike_state( $maint );
+				CC_Fleet_Workshop::send( $maint, 'Check ' . strtolower( $what ) . ( $note ? ': ' . $note : '' ) . ' (from the return check)' );
 			}
 		}
 		if ( ! $no && $loan->bike_id ) {

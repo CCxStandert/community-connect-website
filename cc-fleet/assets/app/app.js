@@ -33,7 +33,7 @@
   function api(path, body) {
     var opt = { credentials: 'same-origin', headers: { 'X-WP-Nonce': C.nonce } };
     if (body) { opt.method = 'POST'; opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
-    return fetch(C.rest + path, opt).then(function (r) {
+    return fetch(/^https?:/.test(path) ? path : C.rest + path, opt).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
         if (r.status === 401 || r.status === 403) { j.msg = j.msg || 'Your login ran out. Reload the page and log in again.'; }
         if (!r.ok) { var e = new Error(j.msg || j.message || ('Error ' + r.status)); throw e; }
@@ -106,6 +106,12 @@
     var sum = todo ? todo + (todo === 1 ? ' thing' : ' things') + ' to do with bikes today' : 'Nothing to hand over or check today';
     sum += x.reqs.length ? ', and ' + x.reqs.length + (x.reqs.length === 1 ? ' request needs' : ' requests need') + ' an answer.' : '.';
     var h = '<section class="hd"><div><p class="m" style="margin:0 0 8px">[' + esc(nice(S.today)) + ']</p><h1>Today</h1></div><p>' + esc(sum) + '</p></section>';
+    var jobs = S.shopJobs || [];
+    var jobHot = function (j) { return j.status === 'quoted' || j.status === 'fixed'; };
+    if (jobs.length) {
+      h += '<section class="cols"><div class="col' + (jobs.some(jobHot) ? ' pink' : '') + '">' + block('Bike shop · ' + (S.shop || 'workshop'), jobs.filter(function (j) { return j.status !== 'collected'; }).map(jobLine), 'Nothing at the shop.') +
+        '<p class="empty"><a href="' + esc(C.shopUrl) + '">Open the workshop view →</a></p></div></section>';
+    }
     if (x.needs.length || x.follow.length || x.atRisk.length) {
       h += '<section class="cols">';
       h += '<div class="col' + (x.needs.length ? ' pink' : '') + '">' + block('Needs you', x.needs.map(caseLine), 'Nothing to decide.') + '</div>';
@@ -176,6 +182,27 @@
     act('close', 'Close the case');
     h += h2 + '<div class="acts">' + A.join('') + '<button class="b2" data-loan="' + c.loan + '">Open the loan</button></div>';
     sheet(h);
+  }
+
+  function jobLine(j) {
+    var hot = j.status === 'quoted' || j.status === 'fixed';
+    var what = j.status === 'quoted' ? 'Quote ' + money(j.quote) + ': approve?' : j.status === 'fixed' ? 'Ready to collect · ' + money(j.final) : j.step;
+    return '<button type="button" class="ln' + (hot ? ' hot' : '') + '" data-job="' + j.id + '"><b>' + esc(j.cc) + '</b> · ' + esc(j.model) + '<span class="sub">' + esc(what) + ' · since ' + esc(j.since) + ' →</span></button>';
+  }
+  function job(id) { for (var i = 0; i < (S.shopJobs || []).length; i++) if (S.shopJobs[i].id === id) return S.shopJobs[i]; return null; }
+  function jobSheet(id) {
+    var j = job(id); if (!j) return;
+    var h = '<p class="m">[' + esc(S.shop) + ' · job #' + j.id + ' · ' + esc(j.step) + ']</p><h2>' + esc(j.cc + ' ' + j.model) + '</h2>';
+    h += '<dl class="kv"><dt class="m">Problem</dt><dd>' + esc(j.problem) + '</dd>' + (j.wheels ? '<dt class="m">Wheels</dt><dd>' + esc(j.wheels) + '</dd>' : '') + (j.tyres ? '<dt class="m">Tyres</dt><dd>' + esc(j.tyres) + '</dd>' : '') +
+      (j.quote ? '<dt class="m">Quote</dt><dd>' + money(j.quote) + ' · ' + esc(j.quoteNote) + '</dd>' : '') + (j.final ? '<dt class="m">Invoice</dt><dd>' + money(j.final) + (j.invoice ? ' · ' + esc(j.invoice) : '') + (j.file ? ' · <a href="' + esc(j.file) + '" target="_blank" rel="noopener">file</a>' : '') + '</dd>' : '') +
+      (j.work ? '<dt class="m">Done</dt><dd>' + esc(j.work) + '</dd>' : '') + '</dl>';
+    if (j.photos.length) h += '<div>' + j.photos.map(function (u) { return '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="" style="width:72px;height:72px;object-fit:cover;border:1px solid #141217;border-radius:8px;margin:0 6px 6px 0"></a>'; }).join('') + '</div>';
+    var A = [];
+    if (j.status === 'quoted') { A.push('<textarea rows="2" data-job-note placeholder="Note to the shop (optional)"></textarea>'); A.push('<button class="b1" data-job-do="approve" data-id="' + j.id + '">Approve ' + money(j.quote) + '</button>'); A.push('<button class="b2" data-job-do="decline" data-id="' + j.id + '">Decline</button>'); }
+    if (j.status === 'fixed') A.push('<button class="b1" data-job-do="collected" data-id="' + j.id + '">Collected: back in service</button>');
+    if (['collected', 'cancelled', 'fixed'].indexOf(j.status) < 0) A.push('<button class="b2" data-job-do="cancel" data-id="' + j.id + '">Cancel the job</button>');
+    A.push('<a class="b2" href="' + esc(C.shopUrl) + '">Open the workshop view</a>');
+    sheet(h + '<div class="acts">' + A.join('') + '</div>');
   }
 
   function tiles() {
@@ -412,7 +439,10 @@
     if (jobs.length) {
       h += '<p class="m" style="margin:18px 0 6px">[Workshop]</p>';
       jobs.forEach(function (j) {
-        h += '<div class="q"><span>' + esc(j.what.split('\n')[0]) + '<br><span class="m mute">' + esc(j.type) + ' · ' + esc(short(j.date)) + '</span></span><button class="b2 small" data-do="job_done" data-id="' + j.id + '">Done</button></div>';
+        var sj = (S.shopJobs || []).filter(function (x) { return x.status !== 'collected' && x.bike === b.id; })[0];
+        var btns = j.shop ? '<button class="b2 small" data-job="' + (sj ? sj.id : 0) + '">' + esc(sj ? sj.step : 'At the shop') + ' →</button>'
+          : '<span class="row" style="flex:none"><button class="b2 small" data-do="to_shop" data-id="' + j.id + '">To the shop</button><button class="b2 small" data-do="job_done" data-id="' + j.id + '">Done</button></span>';
+        h += '<div class="q"><span>' + esc(j.what.split('\n')[0]) + '<br><span class="m mute">' + esc(j.type) + ' · ' + esc(short(j.date)) + '</span></span>' + btns + '</div>';
       });
     }
     var ls = S.loans.filter(function (l) { return l.bike === b.id && l.status !== 'returned' && l.end >= add(S.today, -1); }).sort(function (a, z) { return a.start < z.start ? -1 : 1; });
@@ -450,7 +480,7 @@
   }
 
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-go],[data-loan],[data-bike],[data-close],[data-do],[data-cal],[data-reload],[data-handover],[data-check],[data-yn],[data-star],[data-check-go],[data-ask-decline],[data-ask-extend],[data-case],[data-case-do]');
+    var t = e.target.closest('[data-go],[data-loan],[data-bike],[data-close],[data-do],[data-cal],[data-reload],[data-handover],[data-check],[data-yn],[data-star],[data-check-go],[data-ask-decline],[data-ask-extend],[data-case],[data-case-do],[data-job],[data-job-do]');
     if (!t) { if (e.target === sheetEl) close(); return; }
     var ds = t.dataset;
     if (ds.go) { e.preventDefault(); view = ds.go; history.replaceState(null, '', '#' + view); render(); window.scrollTo(0, 0); return; }
@@ -461,6 +491,11 @@
     if (ds.askDecline) return declineSheet(+ds.askDecline);
     if (ds.askExtend) return extendSheet(+ds.askExtend);
     if (ds.case) return caseSheet(+ds.case);
+    if (ds.job) return jobSheet(+ds.job);
+    if (ds.jobDo) {
+      var jn = document.querySelector('[data-job-note]');
+      return run({ id: +ds.id, do: ds.jobDo, note: jn ? jn.value : '' }, t, C.shopRest + 'action');
+    }
     if (ds.caseDo) {
       var nEl = document.querySelector('[data-case-note]'), aEl = document.querySelector('[data-case-amount]');
       if (ds.caseDo === 'decline' && nEl && !nEl.value.trim()) { toast('Add a note for the rider first (e.g. fine to ride, or bring it back to base).', true); nEl.focus(); return; }
