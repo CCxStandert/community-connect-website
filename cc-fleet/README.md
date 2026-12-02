@@ -56,6 +56,19 @@ Install an SMTP plugin (e.g. WP Mail SMTP) and send through a real mailbox
 - Fleet grids refresh their status pills from the API after load, so full-page caching is safe.
   Don't cache `/wp-json/cc/v1/*` (responses already send `no-store`).
 
+## 0.28.0: Crew app (beta)
+
+A phone-friendly app at `/crew/` for the day-to-day: Today, Calendar, Bikes, Requests, Handoffs.
+Switched on per person from the Fleet Manager dashboard ("Crew app → Switch on for me"); only Fleet
+Managers on that list can open it or its REST endpoints (`cc-fleet/v1/app/state`, `/app/action`).
+
+- Hand over at the base with a short checklist (saddle, tyre pressure, pedals, waxed chains).
+- Rider-to-rider: "X handed it to Y" closes one loan and starts the next.
+- Return check: Clean? Chain waxed? Brakes, headset, bearings ok? A No on brakes, headset or bearings
+  adds a workshop task and puts the bike in the workshop; a No on clean or chain marks it for a wash & re-wax.
+- Bikes: wheels and tyres, when it was last waxed, checked and cleaned, with one-tap "today" buttons; workshop tasks can be marked done.
+- Every action uses the same code as wp-admin, so emails, logs and conflict checks are unchanged. Held emails open in the outbox to check and send.
+
 ## 0.25.0: Wheels and tyres move together, one-step swap
 
 - Tyres sit on a wheelset and travel with it. Moving or swapping a wheelset takes its tyres along; changing only the tyres is still possible.

@@ -221,6 +221,7 @@ class CC_Fleet_Admin {
 			printf( '<div class="cc-kpi %s"><span>%s</span><strong>%s</strong></div>', esc_attr( $k[2] ?? '' ), esc_html( $k[0] ), esc_html( (string) $k[1] ) );
 		}
 		echo '</div>';
+		CC_Fleet_App::dashboard_card();
 		echo '<h2>Requests to review</h2>';
 		self::loan_rows( $pending );
 		CC_Fleet_Waitlist::dashboard_panel();

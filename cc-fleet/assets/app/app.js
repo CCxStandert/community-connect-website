@@ -1,0 +1,400 @@
+/* CC crew app (stage 1). Vanilla JS; talks to cc-fleet/v1/app/*. */
+(function () {
+  'use strict';
+  var C = window.CCX || {};
+  var root = document.getElementById('cx-app');
+  var S = null;           // state from the server
+  var view = (location.hash || '#today').slice(1);
+  var calStart = 0;       // calendar offset from today, in days
+  var busy = false;
+
+  /* ---------- helpers ---------- */
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function d(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2], 12); }
+  function iso(dt) { return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0'); }
+  function add(s, n) { var x = d(s); x.setDate(x.getDate() + n); return iso(x); }
+  function diff(a, b) { return Math.round((d(b) - d(a)) / 864e5); }
+  function nice(s) { var x = d(s); return DAYS[x.getDay()] + ' ' + x.getDate() + ' ' + MONTHS[x.getMonth()]; }
+  function short(s) { var x = d(s); return x.getDate() + ' ' + MONTHS[x.getMonth()]; }
+  function span(l) { return short(l.start) + ' → ' + short(l.end) + ' · ' + (diff(l.start, l.end) + 1) + ' d'; }
+  function ago(s) { if (!s) return 'never'; var n = diff(s, S.today); return n <= 0 ? 'today' : n === 1 ? 'yesterday' : n + ' days ago'; }
+  function bike(id) { for (var i = 0; i < S.bikes.length; i++) if (S.bikes[i].id === id) return S.bikes[i]; return null; }
+  function loan(id) { for (var i = 0; i < S.loans.length; i++) if (S.loans[i].id === id) return S.loans[i]; return null; }
+  function bname(id) { var b = bike(id); return b ? (b.cc + ' ' + b.model + ' ' + b.size).trim() : 'Any bike'; }
+  function bshort(id) { var b = bike(id); return b ? b.cc : 'Any bike'; }
+  var STATE = { available: 'Free', out: 'Out', workshop: 'Workshop', assigned: 'Long-term', soon: 'Coming soon' };
+
+  function api(path, body) {
+    var opt = { credentials: 'same-origin', headers: { 'X-WP-Nonce': C.nonce } };
+    if (body) { opt.method = 'POST'; opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+    return fetch(C.rest + path, opt).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (r.status === 401 || r.status === 403) { j.msg = j.msg || 'Your login ran out. Reload the page and log in again.'; }
+        if (!r.ok) { var e = new Error(j.msg || j.message || ('Error ' + r.status)); throw e; }
+        return j;
+      });
+    });
+  }
+
+  function load(from, to) {
+    var q = 'state' + (from ? (C.rest.indexOf('?') > -1 ? '&' : '?') + 'from=' + from + '&to=' + to : '');
+    return api(q).then(function (j) { S = j; render(); });
+  }
+
+  /* ---------- derived lists ---------- */
+  function lists() {
+    var t = S.today, L = S.loans;
+    var reqs = L.filter(function (l) { return l.status === 'requested'; });
+    var goOut = L.filter(function (l) { return l.status === 'approved' && l.start <= t && !(l.pickup && l.pickup.mode === 'rider' && l.pickup.fromLoan); });
+    var hand = L.filter(function (l) { return l.status === 'approved' && l.start <= add(t, 1) && l.pickup && l.pickup.mode === 'rider' && l.pickup.fromLoan; });
+    var dueBack = L.filter(function (l) { return l.status === 'out' && l.end <= t && !(l.next && l.next.start <= add(t, 1)); });
+    var toCheck = L.filter(function (l) { return l.status === 'returned' && !l.checked && l.end >= add(t, -14); });
+    var soon = L.filter(function (l) { return l.status === 'approved' && l.start > t && l.start <= add(t, 14); });
+    return { reqs: reqs, goOut: goOut, hand: hand, dueBack: dueBack, toCheck: toCheck, soon: soon };
+  }
+
+  /* ---------- shell ---------- */
+  function render() {
+    var x = lists();
+    var tabs = [
+      ['today', 'Today', x.goOut.length + x.hand.length + x.dueBack.length + x.toCheck.length],
+      ['cal', 'Calendar', 0],
+      ['bikes', 'Bikes', 0],
+      ['reqs', 'Requests', x.reqs.length],
+      ['hand', 'Handoffs', 0]
+    ];
+    if (!tabs.some(function (t) { return t[0] === view; })) view = 'today';
+    var h = '<header class="cx-top"><div class="cx-top__row"><span class="cx-brand">community<br>connect <small>× crew</small></span>' +
+      '<span class="m mute">' + esc(nice(S.today)) + '</span></div><nav class="cx-tabs" aria-label="Crew app">';
+    tabs.forEach(function (t) {
+      h += '<button type="button" class="cx-tab" data-go="' + t[0] + '"' + (view === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + (t[2] ? '<span class="n">' + t[2] + '</span>' : '') + '</button>';
+    });
+    h += '</nav></header><main>' + ({ today: vToday, cal: vCal, bikes: vBikes, reqs: vReqs, hand: vHand })[view](x) + '</main>';
+    h += '<footer class="foot m"><a href="' + esc(C.admin) + 'admin.php?page=cc-fleet">Fleet Manager</a><a href="#" data-reload>Refresh</a><span class="mute">' + esc(C.me) + '</span><a href="' + esc(C.logout) + '">Log out</a></footer>';
+    root.innerHTML = h;
+  }
+
+  function line(l, label, hot) {
+    return '<button type="button" class="ln' + (hot ? ' hot' : '') + '" data-loan="' + l.id + '"><b>' + esc(bname(l.bike)) + '</b> · ' + esc(l.rider) +
+      '<span class="sub">' + esc(span(l)) + (l.overdue ? ' · <b>overdue</b>' : '') + ' · ' + esc(label) + ' →</span></button>';
+  }
+  function block(title, items, empty) {
+    return '<p class="m lab">[' + esc(title) + ' · ' + items.length + ']</p>' + (items.length ? items.join('') : '<p class="empty">' + esc(empty) + '</p>');
+  }
+
+  /* ---------- Today ---------- */
+  function vToday(x) {
+    var outN = S.bikes.filter(function (b) { return b.state === 'out' || b.state === 'assigned'; }).length;
+    var free = S.bikes.filter(function (b) { return b.state === 'available'; }).length;
+    var todo = x.goOut.length + x.hand.length + x.dueBack.length + x.toCheck.length;
+    var sum = todo ? todo + (todo === 1 ? ' thing' : ' things') + ' to do with bikes today' : 'Nothing to hand over or check today';
+    sum += x.reqs.length ? ', and ' + x.reqs.length + (x.reqs.length === 1 ? ' request needs' : ' requests need') + ' an answer.' : '.';
+    var h = '<section class="hd"><div><p class="m" style="margin:0 0 8px">[' + esc(nice(S.today)) + ']</p><h1>Today</h1></div><p>' + esc(sum) + '</p></section>';
+    h += '<section class="cols">';
+    h += '<div class="col">' + block('Going out', x.goOut.map(function (l) { return line(l, 'Hand over'); }), 'Nothing to hand over at the base today.') +
+      '<div style="height:18px"></div>' + block('Rider to rider', x.hand.map(function (l) {
+        return '<button type="button" class="ln" data-loan="' + l.id + '"><b>' + esc(bname(l.bike)) + '</b><span class="sub">' + esc(l.pickup.from) + ' → ' + esc(l.rider) + ' · ' + esc(nice(l.start)) + ' · Mark handed over →</span></button>';
+      }), 'No rider-to-rider handoffs today.') + '</div>';
+    h += '<div class="col">' + block('Back · check it', x.toCheck.map(function (l) { return line(l, 'Return check', true); }), 'Nothing waiting to be checked.') +
+      '<div style="height:18px"></div>' + block('Due back', x.dueBack.map(function (l) { return line(l, 'Return check'); }), 'Nobody else is due back.') + '</div>';
+    h += '<div class="col' + (x.reqs.length ? ' pink' : '') + '">' + block('Needs a yes', x.reqs.slice(0, 6).map(function (l) {
+      return '<button type="button" class="ln" data-loan="' + l.id + '"><b>' + esc(l.rider) + '</b> · ' + esc(bshort(l.bike)) + '<span class="sub">' + esc(span(l)) + (l.clash.length ? ' · clash' : '') + ' →</span></button>';
+    }), 'No requests waiting.') + (x.reqs.length > 6 ? '<p class="empty"><a href="#reqs" data-go="reqs">All ' + x.reqs.length + ' requests →</a></p>' : '') + '</div>';
+    h += '</section>';
+    h += '<section class="sec"><p class="m lab">[The fleet · ' + S.bikes.length + ' bikes · ' + free + ' free · ' + outN + ' out]</p>' + tiles() + '</section>';
+    h += '<section class="sec" style="padding-top:0">' + workshop() + '</section>';
+    return h;
+  }
+
+  function tiles() {
+    var h = '<div class="tiles">';
+    S.bikes.forEach(function (b) {
+      var st = STATE[b.state] || b.state;
+      if (b.state === 'assigned' && b.assigned) st = 'Long-term · ' + b.assigned;
+      var due = b.due.length ? '<span class="m due">' + esc(b.due.length === 1 ? b.due[0].replace(/ \(.*/, '') : b.due.length + ' to do') + '</span>' : '';
+      h += '<button type="button" class="tile ' + esc(b.state) + '" data-bike="' + b.id + '"><span class="m">' + esc(b.cc) + '</span><b>' + esc(b.model) + ' ' + esc(b.size) + '</b>' + due + '<span class="st">' + esc(st) + '</span></button>';
+    });
+    return h + '</div>';
+  }
+
+  function workshop() {
+    var items = S.jobs.filter(function (j) { return j.bike; }).map(function (j) {
+      return '<button type="button" class="ln" data-bike="' + j.bike + '"><b>' + esc(bshort(j.bike)) + '</b> · ' + esc(j.what.split('\n')[0]) + '<span class="sub m">' + esc(j.type) + ' · since ' + esc(short(j.date)) + '</span></button>';
+    });
+    S.damaged.forEach(function (p) {
+      items.push('<div class="ln" style="cursor:default"><b>' + esc(p.code) + '</b> ' + esc(p.name) + ' · damaged' + (p.bike ? ' · on ' + esc(bshort(p.bike)) : '') + '<span class="sub">' + esc(p.note) + '</span></div>');
+    });
+    var care = S.bikes.filter(function (b) { return b.due.some(function (x) { return /^Lube|^Check after/.test(x); }); }).map(function (b) {
+      return '<button type="button" class="ln" data-bike="' + b.id + '"><b>' + esc(b.cc) + '</b> · ' + esc(b.due.join(' · ').replace(/Lube\/wax/g, 'Re-wax')) + '</button>';
+    });
+    return '<div class="two"><div>' + block('Workshop', items, 'Nothing in the workshop.') + '</div>' +
+      '<div>' + block('Wax & checks due', care, 'All bikes waxed and checked.') + '</div></div>';
+  }
+
+  /* ---------- Calendar ---------- */
+  function vCal() {
+    var N = 28, start = add(S.today, calStart - 3), end = add(start, N - 1);
+    var h = '<section class="hd"><div><p class="m" style="margin:0 0 8px">[' + esc(short(start)) + ' → ' + esc(short(end)) + ']</p><h1>Calendar</h1></div>' +
+      '<div class="row"><button class="b2 small" data-cal="-14">← 2 weeks</button><button class="b2 small" data-cal="0">Today</button><button class="b2 small" data-cal="14">2 weeks →</button></div></section>';
+    h += '<div class="cal"><table><thead><tr><th class="bk m">Bike</th>';
+    for (var i = 0; i < N; i++) {
+      var day = add(start, i), x = d(day), we = x.getDay() === 0 || x.getDay() === 6;
+      h += '<th class="m' + (day === S.today ? ' today' : '') + (we ? ' we' : '') + '">' + DAYS[x.getDay()].charAt(0) + '<br>' + x.getDate() + '</th>';
+    }
+    h += '</tr></thead><tbody>';
+    S.bikes.forEach(function (b) {
+      var cells = [];
+      for (var i = 0; i < N; i++) cells.push('');
+      S.loans.forEach(function (l) {
+        if (l.bike !== b.id || l.status === 'requested' || l.end < start || l.start > end) return;
+        var a = Math.max(0, diff(start, l.start)), z = Math.min(N - 1, diff(start, l.end));
+        var cls = l.overdue ? 'overdue' : l.status;
+        cells[a] += '<button type="button" class="bar ' + cls + '" style="width:' + ((z - a + 1) * 38 - 4) + 'px" data-loan="' + l.id + '" title="' + esc(l.rider + ' · ' + span(l)) + '">' + esc(l.rider) + '</button>';
+      });
+      S.jobs.forEach(function (j) {
+        if (j.bike !== b.id) return;
+        var day = j.date < S.today ? S.today : j.date, k = diff(start, day);
+        if (k >= 0 && k < N && !cells[k]) cells[k] = '<span class="bar job" style="width:34px" title="' + esc(j.what) + '">🔧</span>';
+      });
+      h += '<tr><th class="bk" data-bike="' + b.id + '" style="cursor:pointer">' + esc(b.cc) + '<span>' + esc(b.model + ' ' + b.size) + '</span></th>';
+      for (var k = 0; k < N; k++) h += '<td' + (add(start, k) === S.today ? ' class="today"' : '') + '>' + cells[k] + '</td>';
+      h += '</tr>';
+    });
+    h += '</tbody></table></div><div class="legend m"><span><i style="background:#fff"></i>Booked</span><span><i style="background:#141217"></i>Out</span><span><i style="background:#FFB1EC"></i>Overdue</span><span><i style="background:#D3C8B4;border-color:#D3C8B4"></i>Back</span><span>🔧 Workshop</span></div>';
+    return h;
+  }
+
+  /* ---------- Bikes ---------- */
+  function vBikes() {
+    return '<section class="hd"><div><p class="m" style="margin:0 0 8px">[' + S.bikes.length + ' bikes]</p><h1>Bikes</h1></div><p>Tap a bike for its wheels, wax and checks, and what’s booked.</p></section><section class="sec" style="padding-top:0">' + tiles() + '</section>';
+  }
+
+  /* ---------- Requests ---------- */
+  function vReqs(x) {
+    var h = '<section class="hd"><div><p class="m" style="margin:0 0 8px">[' + x.reqs.length + ' waiting]</p><h1>Requests</h1></div><p>Oldest first. Tap to approve or decline.</p></section><section class="sec" style="padding-top:0">';
+    h += x.reqs.length ? x.reqs.map(function (l) {
+      return '<button type="button" class="ln" data-loan="' + l.id + '"><b>' + esc(l.riderFull || l.rider) + '</b> · ' + esc(bname(l.bike)) + (l.size && !l.bike ? ' · size ' + esc(l.size) : '') +
+        '<span class="sub">' + esc(span(l)) + (l.race ? ' · race' : '') + (l.clash.length ? ' · <b>clashes with ' + esc(l.clash.join(', ')) + '</b>' : ' · free') + '</span>' +
+        (l.plan ? '<span class="sub mute">“' + esc(l.plan) + '”</span>' : '') + '</button>';
+    }).join('') : '<p class="empty">No requests waiting.</p>';
+    return h + '</section>';
+  }
+
+  /* ---------- Handoffs ---------- */
+  function vHand(x) {
+    var byDay = {};
+    x.goOut.concat(x.hand, x.soon).forEach(function (l) {
+      var k = l.start < S.today ? S.today : l.start;
+      (byDay[k] = byDay[k] || []).push(l);
+    });
+    var days = Object.keys(byDay).sort();
+    var h = '<section class="hd"><div><p class="m" style="margin:0 0 8px">[Next 14 days]</p><h1>Handoffs</h1></div><p>Every bike that changes hands: at the base or from rider to rider.</p></section><section class="sec" style="padding-top:0">';
+    if (!days.length) h += '<p class="empty">No handoffs in the next two weeks.</p>';
+    days.forEach(function (k) {
+      var seen = {};
+      h += '<p class="m lab" style="margin-top:14px">[' + esc(nice(k)) + (k === S.today ? ' · today' : '') + ']</p>';
+      byDay[k].forEach(function (l) {
+        if (seen[l.id]) return; seen[l.id] = 1;
+        var p = l.pickup || {};
+        var where = p.mode === 'rider' && p.from ? 'From ' + p.from + ' (rider to rider)' : (p.place || S.base || 'Base');
+        h += '<button type="button" class="ln" data-loan="' + l.id + '"><b>' + esc(bname(l.bike)) + '</b> → ' + esc(l.rider) +
+          '<span class="sub">' + esc(where) + (p.time ? ' · ' + esc(p.time) : '') + (l.pedals ? ' · ' + esc(l.pedals) : '') + '</span></button>';
+      });
+    });
+    return h + '</section>';
+  }
+
+  /* ---------- Sheets ---------- */
+  var sheetEl = null;
+  function sheet(html) {
+    close();
+    sheetEl = document.createElement('div');
+    sheetEl.className = 'veil';
+    sheetEl.innerHTML = '<div class="sheet" role="dialog" aria-modal="true"><button type="button" class="x" data-close aria-label="Close">×</button>' + html + '</div>';
+    document.body.appendChild(sheetEl);
+    document.body.style.overflow = 'hidden';
+  }
+  function close() {
+    if (sheetEl) { sheetEl.remove(); sheetEl = null; document.body.style.overflow = ''; }
+  }
+
+  var WAX = 'All our bikes run waxed chains. While the bike is with you, top up with wax-based lube only.';
+
+  function loanSheet(id) {
+    var l = loan(id); if (!l) return;
+    var b = bike(l.bike), p = l.pickup || {};
+    var label = { requested: 'Request', approved: 'Booked', out: 'Out', returned: 'Back' }[l.status] || l.status;
+    var h = '<p class="m">[' + esc(label) + (l.overdue ? ' · overdue' : '') + ' · loan #' + l.id + ']</p><h2>' + esc(bname(l.bike)) + '</h2><p style="margin:0">' + esc(l.riderFull || l.rider) + ' · ' + esc(span(l)) + '</p>';
+    h += '<dl class="kv">';
+    if (l.status !== 'requested') h += '<dt class="m">Pick-up</dt><dd>' + esc(p.mode === 'rider' && p.from ? 'From ' + p.from + ' (rider to rider)' : (p.place || S.base || '—')) + (p.time ? ' · ' + esc(p.time) : '') + '</dd>';
+    if (l.next) h += '<dt class="m">Next</dt><dd>' + esc(l.next.rider) + ' from ' + esc(nice(l.next.start)) + '</dd>';
+    if (l.pedals) h += '<dt class="m">Pedals</dt><dd>' + esc(l.pedals) + '</dd>';
+    if (l.pressure) h += '<dt class="m">Tyres</dt><dd>' + esc(l.pressure) + '</dd>';
+    if (b && b.wheels) h += '<dt class="m">Wheels</dt><dd>' + esc(b.wheels) + (b.tyres ? ' · ' + esc(b.tyres) : '') + '</dd>';
+    if (l.size && !l.bike) h += '<dt class="m">Size</dt><dd>' + esc(l.size) + '</dd>';
+    if (l.race) h += '<dt class="m">Race</dt><dd>Yes: race terms apply</dd>';
+    if (l.clash.length) h += '<dt class="m">Clash</dt><dd><b>' + esc(l.clash.join(', ')) + '</b></dd>';
+    h += '</dl>';
+    if (l.plan) h += '<p class="note">“' + esc(l.plan) + '”</p>';
+    h += '<div class="acts">';
+    if (l.status === 'requested') {
+      h += '<button class="b1" data-do="approve" data-id="' + l.id + '"' + (!l.bike || l.clash.length ? ' disabled' : '') + '>Approve</button>';
+      if (!l.bike) h += '<p class="m mute" style="margin:0">Pick a bike for this request in the Fleet Manager first.</p>';
+      else if (l.clash.length) h += '<p class="m mute" style="margin:0">The bike is taken then. Change the bike or dates in the Fleet Manager, or decline.</p>';
+      h += '<button class="b2" data-ask-decline="' + l.id + '">Decline…</button>';
+    }
+    if (l.status === 'approved' && p.mode === 'rider' && p.fromLoan) {
+      h += '<button class="b1" data-do="handed" data-id="' + p.fromLoan + '">' + esc(p.from) + ' handed it to ' + esc(l.rider) + '</button>';
+    } else if (l.status === 'approved') {
+      h += '<button class="b1" data-handover="' + l.id + '">Hand over at the base</button>';
+    }
+    if (l.status === 'out' && l.next) {
+      h += '<button class="b1" data-do="handed" data-id="' + l.id + '">Handed to ' + esc(l.next.rider) + '</button>';
+    }
+    if (l.status === 'out' || (l.status === 'returned' && !l.checked)) {
+      h += '<button class="' + (l.status === 'out' && l.next ? 'b2' : 'b1') + '" data-check="' + l.id + '">Return the bike · checklist</button>';
+    }
+    if (l.status === 'returned' && l.checked) h += '<p class="note">Checked in.</p>';
+    if (l.phone) h += '<a class="b2" href="https://wa.me/' + esc(String(l.phone).replace(/[^0-9]/g, '')) + '">WhatsApp ' + esc(l.rider) + '</a>';
+    h += '<a class="b2" href="' + esc(l.admin) + '">Open in Fleet Manager</a></div>';
+    sheet(h);
+  }
+
+  function declineSheet(id) {
+    var l = loan(id);
+    sheet('<p class="m">[Decline · loan #' + l.id + ']</p><h2>Decline ' + esc(l.rider) + '?</h2><p>' + esc(bname(l.bike)) + ' · ' + esc(span(l)) + '</p><p class="note">' + (S.review ? 'The email to the rider opens for you to check before it goes out.' : 'The rider gets the decline email straight away.') + '</p>' +
+      '<div class="acts"><button class="b1" data-do="decline" data-id="' + l.id + '">Yes, decline</button><button class="b2" data-loan="' + l.id + '">Back</button></div>');
+  }
+
+  function handoverSheet(id) {
+    var l = loan(id), b = bike(l.bike);
+    var items = ['Saddle height set for ' + l.rider];
+    if (l.pressure) items.push('Tyres pumped: ' + l.pressure); else items.push('Tyres pumped');
+    items.push(l.pedals || 'Pedals sorted');
+    items.push('Told about waxed chains');
+    var h = '<p class="m">[Hand over · loan #' + l.id + ']</p><h2>' + esc(bshort(l.bike)) + ' to ' + esc(l.rider) + '</h2><p>' + esc(span(l)) + (b && b.wheels ? ' · ' + esc(b.wheels) : '') + '</p>';
+    h += '<p class="note wax">' + esc(WAX) + '</p>';
+    items.forEach(function (t, i) {
+      h += '<label class="q"><span>' + esc(t) + '</span><input type="checkbox" data-ho="' + i + '" style="width:26px;height:26px;accent-color:#141217"></label>';
+    });
+    h += '<div class="acts"><button class="b1" data-do="out" data-id="' + l.id + '" data-ho-go>It’s out · ' + esc(l.rider) + ' has the bike</button></div>';
+    sheet(h);
+  }
+
+  var check = null;
+  function checkSheet(id) {
+    var l = loan(id);
+    check = check && check.id === id ? check : { id: id, a: {}, note: '', rating: 0 };
+    var h = '<p class="m">[Return check · loan #' + l.id + ']</p><h2>' + esc(bshort(l.bike)) + ' back from ' + esc(l.rider) + '</h2><p>' + esc(span(l)) + '</p>';
+    Object.keys(C.checks).forEach(function (k) {
+      var v = check.a[k];
+      h += '<div class="q"><b>' + esc(C.checks[k]) + '</b><span class="yn"><button type="button" class="y" data-yn="' + k + ':yes" aria-pressed="' + (v === 'yes') + '">Yes</button><button type="button" class="n" data-yn="' + k + ':no" aria-pressed="' + (v === 'no') + '">No</button></span></div>';
+    });
+    var no = Object.keys(check.a).filter(function (k) { return check.a[k] === 'no'; });
+    var mech = no.filter(function (k) { return ['brakes', 'headset', 'bearings'].indexOf(k) > -1; });
+    var outcome = Object.keys(check.a).length < 5 ? '' : mech.length ? 'A workshop task is added and the bike goes to the workshop.' : no.length ? 'Good to go once washed & re-waxed.' : 'Good to go for the next rider.';
+    if (outcome) h += '<p class="note' + (mech.length ? ' wax' : '') + '">' + esc(outcome) + '</p>';
+    h += '<textarea rows="2" data-note placeholder="Anything to note? (scratches, missing bits…)">' + esc(check.note) + '</textarea>';
+    h += '<p class="m" style="margin:14px 0 0">How was ' + esc(l.rider) + '? (optional)</p><div class="stars">';
+    for (var i = 1; i <= 5; i++) h += '<button type="button" data-star="' + i + '" aria-pressed="' + (check.rating === i) + '">' + i + '</button>';
+    h += '</div><div class="acts"><button class="b1" data-check-go' + (Object.keys(check.a).length < 5 ? ' disabled' : '') + '>Check it in</button></div>';
+    sheet(h);
+  }
+
+  function bikeSheet(id) {
+    var b = bike(id); if (!b) return;
+    var h = '<p class="m">[' + esc(b.cc) + ' · ' + esc(STATE[b.state] || b.state) + ']</p><h2>' + esc(b.model + ' ' + b.size) + '</h2>' + (b.name ? '<p style="margin:0">' + esc(b.name) + '</p>' : '');
+    if (b.img) h += '<img src="' + esc(b.img) + '" alt="" style="display:block;width:100%;max-height:220px;object-fit:cover;margin-top:12px;border:1px solid #141217;border-radius:10px">';
+    h += '<dl class="kv"><dt class="m">Wheels</dt><dd>' + esc(b.wheels || '—') + (b.wheelsDamaged ? ' · <b>damaged</b>' : '') + '</dd><dt class="m">Tyres</dt><dd>' + esc(b.tyres || '—') + '</dd>' +
+      '<dt class="m">Waxed</dt><dd>' + esc(ago(b.waxed)) + '</dd><dt class="m">Checked</dt><dd>' + esc(ago(b.checked)) + '</dd><dt class="m">Cleaned</dt><dd>' + esc(ago(b.cleaned)) + '</dd>' +
+      (b.wear ? '<dt class="m">Chain wear</dt><dd>' + esc(b.wear) + ' %</dd>' : '') + (b.assigned ? '<dt class="m">Long-term</dt><dd>' + esc(b.assigned) + '</dd>' : '') + '</dl>';
+    if (b.due.length) h += '<p class="note wax">To do: ' + esc(b.due.join(' · ').replace(/Lube\/wax/g, 'Re-wax')) + '</p>';
+    h += '<div class="row"><button class="b2 small" data-do="care" data-what="lube" data-id="' + b.id + '">Waxed today</button><button class="b2 small" data-do="care" data-what="check" data-id="' + b.id + '">Checked today</button><button class="b2 small" data-do="care" data-what="clean" data-id="' + b.id + '">Cleaned today</button></div>';
+    var jobs = S.jobs.filter(function (j) { return j.bike === b.id; });
+    if (jobs.length) {
+      h += '<p class="m" style="margin:18px 0 6px">[Workshop]</p>';
+      jobs.forEach(function (j) {
+        h += '<div class="q"><span>' + esc(j.what.split('\n')[0]) + '<br><span class="m mute">' + esc(j.type) + ' · ' + esc(short(j.date)) + '</span></span><button class="b2 small" data-do="job_done" data-id="' + j.id + '">Done</button></div>';
+      });
+    }
+    var ls = S.loans.filter(function (l) { return l.bike === b.id && l.status !== 'returned' && l.end >= add(S.today, -1); }).sort(function (a, z) { return a.start < z.start ? -1 : 1; });
+    h += '<p class="m" style="margin:18px 0 6px">[Booked]</p>';
+    h += ls.length ? ls.map(function (l) { return '<button type="button" class="ln" data-loan="' + l.id + '"><b>' + esc(l.rider) + '</b> · ' + esc(span(l)) + '<span class="sub m">' + esc(l.status) + '</span></button>'; }).join('') : '<p class="empty">Nothing booked.</p>';
+    if (b.edit) h += '<div class="acts"><a class="b2" href="' + esc(b.edit) + '">Edit in Fleet Manager</a></div>';
+    sheet(h);
+  }
+
+  /* ---------- actions ---------- */
+  var toastT = null;
+  function toast(msg, err, link) {
+    var old = document.querySelector('.toast'); if (old) old.remove();
+    var t = document.createElement('div');
+    t.className = 'toast' + (err ? ' err' : '');
+    t.setAttribute('role', 'status');
+    t.innerHTML = '<span>' + esc(msg) + '</span>' + (link ? '<a href="' + esc(link) + '">Check email →</a>' : '');
+    document.body.appendChild(t);
+    clearTimeout(toastT);
+    toastT = setTimeout(function () { t.remove(); }, link ? 15000 : 4500);
+  }
+
+  function run(body, btn) {
+    if (busy) return;
+    busy = true;
+    if (btn) { btn.disabled = true; btn.dataset.label = btn.textContent; btn.textContent = 'Saving…'; }
+    api('action', body).then(function (j) {
+      close(); check = null;
+      toast(j.msg, false, j.compose);
+      return load(S.from, S.to);
+    }).catch(function (e) {
+      toast(e.message, true);
+      if (btn) { btn.disabled = false; btn.textContent = btn.dataset.label; }
+    }).then(function () { busy = false; });
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-go],[data-loan],[data-bike],[data-close],[data-do],[data-cal],[data-reload],[data-handover],[data-check],[data-yn],[data-star],[data-check-go],[data-ask-decline]');
+    if (!t) { if (e.target === sheetEl) close(); return; }
+    var ds = t.dataset;
+    if (ds.go) { e.preventDefault(); view = ds.go; history.replaceState(null, '', '#' + view); render(); window.scrollTo(0, 0); return; }
+    if (ds.close !== undefined) return close();
+    if (ds.reload !== undefined) { e.preventDefault(); return load(S.from, S.to).then(function () { toast('Up to date.'); }); }
+    if (ds.loan) return loanSheet(+ds.loan);
+    if (ds.bike) return bikeSheet(+ds.bike);
+    if (ds.askDecline) return declineSheet(+ds.askDecline);
+    if (ds.handover) return handoverSheet(+ds.handover);
+    if (ds.check) { check = null; return checkSheet(+ds.check); }
+    if (ds.yn) { var p = ds.yn.split(':'); check.a[p[0]] = p[1]; return checkSheet(check.id); }
+    if (ds.star) { check.rating = check.rating === +ds.star ? 0 : +ds.star; return checkSheet(check.id); }
+    if (ds.checkGo !== undefined) return run({ do: 'return', id: check.id, checks: check.a, note: check.note, rating: check.rating }, t);
+    if (ds.cal !== undefined) {
+      calStart = +ds.cal === 0 ? 0 : calStart + +ds.cal;
+      var s = add(S.today, calStart - 3), z = add(s, 27);
+      if (s < S.from || z > S.to) { load(add(s, -14), add(z, 30)); } else { render(); }
+      return;
+    }
+    if (ds.do) {
+      var body = { do: ds.do, id: +ds.id };
+      if (ds.what) body.what = ds.what;
+      if (t.hasAttribute('data-ho-go')) {
+        body.notes = [].slice.call(document.querySelectorAll('[data-ho]')).filter(function (c) { return c.checked; }).map(function (c) { return c.parentNode.textContent.trim(); });
+      }
+      return run(body, t);
+    }
+  });
+  document.addEventListener('input', function (e) {
+    if (e.target.matches('[data-note]') && check) check.note = e.target.value;
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+  window.addEventListener('hashchange', function () { var v = location.hash.slice(1); if (v && v !== view) { view = v; render(); } });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && S && !sheetEl && !busy) load(S.from, S.to); });
+
+  load().catch(function (e) {
+    root.innerHTML = '<div class="cx-blank"><h1>Crew app</h1><p>' + esc(e.message) + '</p><p><a href="">Try again</a></p></div>';
+  });
+})();
