@@ -80,7 +80,7 @@
       ['hand', 'Handoffs', 0]
     ];
     if (!tabs.some(function (t) { return t[0] === view; })) view = 'today';
-    var h = '<header class="cx-top"><div class="cx-top__row"><span class="cx-brand">community<br>connect <small>× crew</small></span>' +
+    var h = '<header class="cx-top"><div class="cx-top__row"><span class="cx-brand"><img src="' + esc(C.logo) + '" alt="Community Connect"><small>× crew</small></span>' +
       '<span class="m mute">' + esc(nice(S.today)) + '</span></div><nav class="cx-tabs" aria-label="Crew app">';
     tabs.forEach(function (t) {
       h += '<button type="button" class="cx-tab" data-go="' + t[0] + '"' + (view === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + (t[2] ? '<span class="n">' + t[2] + '</span>' : '') + '</button>';

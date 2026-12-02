@@ -143,6 +143,7 @@ class CC_Fleet_App {
 			'me'       => $u->display_name,
 			'logout'   => wp_logout_url( self::url() ),
 			'checks'   => self::CHECKS,
+			'logo'     => CC_FLEET_URL . 'assets/app/logo.svg?v=' . CC_FLEET_VERSION,
 		) : array() );
 	}
 

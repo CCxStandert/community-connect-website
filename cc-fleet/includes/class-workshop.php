@@ -440,6 +440,7 @@ class CC_Fleet_Workshop {
 			'limit'   => self::limit(),
 			'crew'    => current_user_can( 'manage_cc_fleet' ),
 			'crewUrl' => CC_Fleet_App::url(),
+			'logo'    => CC_FLEET_URL . 'assets/app/logo.svg?v=' . CC_FLEET_VERSION,
 			'profile' => admin_url( 'profile.php' ),
 			'logout'  => wp_logout_url( self::url() ),
 		), 'CC Workshop' );

@@ -41,7 +41,7 @@
   function render() {
     var open = S.jobs.filter(function (j) { return j.status !== 'collected'; });
     var go = S.jobs.filter(function (j) { return j.status === 'approved'; }).length;
-    var h = '<header class="cx-top"><div class="cx-top__row"><span class="cx-brand">community<br>connect <small>× ' + esc(C.shop) + '</small></span><span class="m mute">' + esc(C.me) + '</span></div></header><main>';
+    var h = '<header class="cx-top"><div class="cx-top__row"><span class="cx-brand"><img src="' + esc(C.logo) + '" alt="Community Connect"><small>× ' + esc(C.shop) + '</small></span><span class="m mute">' + esc(C.me) + '</span></div></header><main>';
     h += '<section class="hd"><div><p class="m" style="margin:0 0 8px">[' + open.length + ' open ' + (open.length === 1 ? 'job' : 'jobs') + ']</p><h1>Workshop</h1></div><p>' +
       (go ? go + ' ready to go ahead. ' : '') + 'Quotes up to ' + esc(money(C.limit)) + ' are approved straight away.</p></section>';
     h += '<section class="cols">';
