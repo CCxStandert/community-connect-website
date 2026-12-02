@@ -56,6 +56,12 @@ Install an SMTP plugin (e.g. WP Mail SMTP) and send through a real mailbox
 - Fleet grids refresh their status pills from the API after load, so full-page caching is safe.
   Don't cache `/wp-json/cc/v1/*` (responses already send `no-store`).
 
+## 0.33.0: The bike shop can contact riders
+
+Each workshop job shows the riders who had the bike (name, WhatsApp, email; between two riders also who
+got it next), so the bike shop can ask what happened. Sharing agreement 2026-12b (theme 1.19.2) and the
+request form's consent say so; riders accept again with their next request.
+
 ## 0.32.0: Our spares at the bike shop
 
 Stock items get "Kept at": our base or the bike shop. The bike shop sees the spares we leave with them

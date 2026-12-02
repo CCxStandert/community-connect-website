@@ -609,7 +609,7 @@ class CC_Fleet_Handover {
 		$mid = is_wp_error( $m ) ? 0 : (int) $m;
 		if ( $mid ) {
 			CC_Fleet_Records::sync_bike_state( $mid );
-			CC_Fleet_Workshop::send( $mid, ( $case->items ? self::items_label( $case->items ) . ': ' : '' ) . $case->note . ( $note ? "\nCrew: " . $note : '' ), $case->id, $case->liable );
+			CC_Fleet_Workshop::send( $mid, ( $case->items ? self::items_label( $case->items ) . ': ' : '' ) . $case->note . ( $note ? "\nCrew: " . $note : '' ), $case->id, $case->liable, (int) $case->loan_id );
 		}
 		self::set_case( $case->id, array( 'status' => 'approved', 'maint_id' => $mid, 'crew_note' => (string) $note ), 'approved' . ( $note ? ': ' . $note : '' ) );
 		$loan = CC_Fleet_Loans::get( $case->loan_id );

@@ -522,7 +522,7 @@ class CC_Fleet_App {
 			if ( ! is_wp_error( $m ) ) {
 				$maint = (int) $m;
 				CC_Fleet_Records::sync_bike_state( $maint );
-				CC_Fleet_Workshop::send( $maint, 'Check ' . strtolower( $what ) . ( $note ? ': ' . $note : '' ) . ' (from the return check)' );
+				CC_Fleet_Workshop::send( $maint, 'Check ' . strtolower( $what ) . ( $note ? ': ' . $note : '' ) . ' (from the return check)', 0, 0, (int) $loan->id );
 			}
 		}
 		if ( ! $no && $loan->bike_id ) {

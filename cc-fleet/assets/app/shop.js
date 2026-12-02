@@ -78,6 +78,12 @@
     if (j.img) h += '<img src="' + esc(j.img) + '" alt="" style="display:block;width:100%;max-height:200px;object-fit:cover;margin-top:10px;border:1px solid #141217;border-radius:10px">';
     h += '<dl class="kv"><dt class="m">Problem</dt><dd>' + esc(j.problem).replace(/\n/g, '<br>') + '</dd>' + (j.wheels ? '<dt class="m">Wheels</dt><dd>' + esc(j.wheels) + '</dd>' : '') + (j.tyres ? '<dt class="m">Tyres</dt><dd>' + esc(j.tyres) + '</dd>' : '') +
       (j.quote ? '<dt class="m">Quote</dt><dd>' + money(j.quote) + ' · ' + esc(j.quoteNote).replace(/\n/g, '<br>') + '</dd>' : '') + (j.final ? '<dt class="m">Invoice</dt><dd>' + money(j.final) + (j.invoice ? ' · ' + esc(j.invoice) : '') + '</dd>' : '') + '</dl>';
+    if (j.riders && j.riders.length) {
+      h += '<p class="m" style="margin:0 0 6px">[Who rode it · ask them what happened]</p>' + j.riders.map(function (r) {
+        return '<div class="q" style="padding:8px 0"><span><b>' + esc(r.name) + '</b> <span class="m mute">' + esc(r.role) + ' · ' + esc(r.dates) + '</span><br><span style="font-size:13px">' + esc(r.phone) + (r.email ? ' · ' + esc(r.email) : '') + '</span></span>' +
+          (r.wa ? '<a class="b2 small" href="' + esc(r.wa) + '" target="_blank" rel="noopener">WhatsApp</a>' : '') + '</div>';
+      }).join('') + '<div style="height:10px"></div>';
+    }
     if (j.photos.length) h += '<p class="m" style="margin:0 0 6px">[Photos from the riders]</p><div>' + j.photos.map(function (u) { return '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="" style="width:84px;height:84px;object-fit:cover;border:1px solid #141217;border-radius:8px;margin:0 6px 6px 0"></a>'; }).join('') + '</div>';
     h += '<p class="note wax">All our bikes run waxed chains: please don’t oil the chain. Re-wax or leave it for us.</p>';
     if (j.status === 'sent') h += '<div class="acts"><button class="b1" data-do="received" data-id="' + j.id + '">The bike is here</button></div>';

@@ -20,7 +20,7 @@ class CC_Fleet_Me {
 	const COOKIE    = 'cc_rides';
 	const PAGE_SLUG = 'my-rides';
 	/** Bump when the sharing agreement changes, so everyone ticks it again. */
-	const AGREEMENT = '2026-12'; // 2026-12: handover checks in My rides, flags, own-fix liability, wash & re-wax, online payment.
+	const AGREEMENT = '2026-12b'; // 2026-12b: our bike shop may contact the riders who had a bike it repairs.
 
 	public static function init() {
 		add_action( 'rest_api_init', array( __CLASS__, 'routes' ) );

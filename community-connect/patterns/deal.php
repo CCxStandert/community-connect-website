@@ -104,7 +104,7 @@
 <!-- /wp:paragraph --></details>
 <!-- /wp:details --><!-- wp:details {"anchor":"ag-your-details"} -->
 <details class="wp-block-details" id="ag-your-details"><summary>Your details</summary><!-- wp:paragraph -->
-<p>We keep your name, email, WhatsApp number, height (and your weight if you give it, for the tyre pressure) your loan history, your handover checks (and any photos you add to them) and your rating, so we can arrange this loan and future ones. We don't sell or share them. Ask us anytime to see or delete them.</p>
+<p>We keep your name, email, WhatsApp number, height (and your weight if you give it, for the tyre pressure) your loan history, your handover checks (and any photos you add to them) and your rating, so we can arrange this loan and future ones. We never sell them. We share your first name and WhatsApp number with the rider you hand the bike to or get it from. When a bike you rode needs fixing, our bike shop, Woodstock Cycleworks, gets your name, WhatsApp number and email, so they can ask you what happened. Ask us anytime to see or delete your details.</p>
 <!-- /wp:paragraph --></details>
 <!-- /wp:details --><!-- wp:details {"anchor":"ag-in-short"} -->
 <details class="wp-block-details" id="ag-in-short"><summary>In short</summary><!-- wp:paragraph -->

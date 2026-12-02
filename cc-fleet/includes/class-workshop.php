@@ -5,7 +5,8 @@
  * the crew collects. Each job hangs off a workshop task (maintenance record) on the bike.
  *
  * Logins: crew and the bike shop use a password plus a second step (the Two Factor plugin, when it
- * is installed); riders keep their My rides links.
+ * is installed); riders keep their My rides links. The shop sees the riders who had the bike (name,
+ * WhatsApp, email) so it can ask them what happened; riders agree to that in the sharing agreement.
  *
  * @package cc-fleet
  */
@@ -59,6 +60,7 @@ class CC_Fleet_Workshop {
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			maint_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			case_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			loan_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			bike_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			status varchar(12) NOT NULL DEFAULT 'sent',
 			problem text NULL,
@@ -134,7 +136,7 @@ class CC_Fleet_Workshop {
 	}
 
 	/** Send a workshop task to the bike shop. */
-	public static function send( $maint_id, $problem = '', $case_id = 0, $rider_pays = 0 ) {
+	public static function send( $maint_id, $problem = '', $case_id = 0, $rider_pays = 0, $loan_id = 0 ) {
 		global $wpdb;
 		$m = CC_Fleet_Records::get( 'maintenance', $maint_id );
 		if ( ! $m || ! $m->bike_id || CC_Fleet_Bikes::CPT !== get_post_type( $m->bike_id ) ) {
@@ -146,7 +148,7 @@ class CC_Fleet_Workshop {
 		}
 		$now = current_time( 'mysql' );
 		$wpdb->insert( self::table(), array(
-			'maint_id' => (int) $maint_id, 'case_id' => (int) $case_id, 'bike_id' => (int) $m->bike_id, 'status' => 'sent',
+			'maint_id' => (int) $maint_id, 'case_id' => (int) $case_id, 'loan_id' => (int) $loan_id, 'bike_id' => (int) $m->bike_id, 'status' => 'sent',
 			'problem' => $problem ?: (string) $m->description, 'rider_pays' => $rider_pays ? 1 : 0, 'created_at' => $now, 'updated_at' => $now,
 		) );
 		$id = (int) $wpdb->insert_id;
@@ -316,6 +318,48 @@ class CC_Fleet_Workshop {
 		return CC_Fleet_Emails::send_now( $to, $subject, CC_Fleet_Emails::msg_wl_crew_note( array( 'headline' => $headline, 'lines' => array_values( $lines ), 'link' => self::url(), 'label' => 'Open the job list' ) ) + array( 'kicker' => 'Community Connect · bike shop' ), array( 'type' => 'shop' ) );
 	}
 
+	/**
+	 * The riders the shop may contact about a job: who had the bike (and, between two riders, who got
+	 * it next), so they can ask what happened. Shared under the sharing agreement (version 2026-12b).
+	 */
+	public static function riders( $j ) {
+		global $wpdb;
+		$loans = array();
+		$c     = $j->case_id ? CC_Fleet_Handover::get_case( $j->case_id ) : null;
+		if ( $c ) {
+			$loans[] = array( $c->loan_id, 'workshop' === $c->kind && ! $c->next_loan_id ? 'Reported it' : 'Had the bike' );
+			if ( $c->next_loan_id ) {
+				$loans[] = array( $c->next_loan_id, 'Got it next' );
+			}
+		} elseif ( $j->loan_id ) {
+			$loans[] = array( $j->loan_id, 'Had the bike' );
+		} else {
+			$last = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . CC_Fleet_Loans::table() . " WHERE bike_id = %d AND status IN ('returned','out') AND start_date <= %s ORDER BY end_date DESC LIMIT 1", $j->bike_id, substr( $j->created_at, 0, 10 ) ) );
+			if ( $last ) {
+				$loans[] = array( (int) $last, 'Rode it last' );
+			}
+		}
+		$out = array();
+		foreach ( $loans as $x ) {
+			$l = CC_Fleet_Loans::get( (int) $x[0] );
+			$r = $l ? CC_Fleet_Riders::get( $l->rider_id ) : null;
+			if ( ! $r ) {
+				continue;
+			}
+			$wa    = preg_replace( '/\D+/', '', (string) ( $r->whatsapp ?: $r->phone ) );
+			$wa    = 0 === strpos( $wa, '0' ) ? '27' . substr( $wa, 1 ) : $wa;
+			$out[] = array(
+				'role'  => $x[1],
+				'name'  => (string) $r->name,
+				'phone' => (string) ( $r->whatsapp ?: $r->phone ),
+				'wa'    => $wa ? 'https://wa.me/' . $wa : '',
+				'email' => (string) $r->email,
+				'dates' => CC_Fleet_Emails::nice_date( $l->start_date ) . ' – ' . CC_Fleet_Emails::nice_date( $l->end_date ),
+			);
+		}
+		return $out;
+	}
+
 	/** One job as the shop and the crew see it. */
 	public static function row( $j ) {
 		$photos = array();
@@ -344,6 +388,7 @@ class CC_Fleet_Workshop {
 			'wheels'   => $ws ? trim( $ws->code . ' ' . $ws->name ) : '',
 			'tyres'    => $ty ? trim( $ty->code . ' ' . $ty->name . ' ' . $ty->size ) : '',
 			'problem'  => (string) $j->problem,
+			'riders'   => self::riders( $j ),
 			'photos'   => $photos,
 			'quote'    => (float) $j->quote_amount,
 			'quoteNote'=> (string) $j->quote_note,
@@ -469,7 +514,7 @@ class CC_Fleet_Workshop {
 				'kicker' => 'Bike shop · welcome', 'headline' => 'Welcome, ' . strtok( $user->display_name, ' ' ) . '.', 'subline' => 'Your Community Connect workshop login is ready.',
 				'preheader' => 'Set your password and see our bikes’ jobs',
 				'blocks' => array(
-					array( 'p', 'When one of our bikes needs you, it shows up in your job list: what’s wrong, photos from the riders, the wheels and tyres on it. You mark it received, send a quote (up to R ' . number_format( self::limit(), 0 ) . ' is approved straight away), and mark it fixed with the invoice. We get a message when it’s ready to collect.' ),
+					array( 'p', 'When one of our bikes needs you, it shows up in your job list: what’s wrong, photos from the riders, who rode it (with their WhatsApp, so you can ask what happened), the wheels and tyres on it. You mark it received, send a quote (up to R ' . number_format( self::limit(), 0 ) . ' is approved straight away), and mark it fixed with the invoice. We get a message when it’s ready to collect.' ),
 					array( 'details', 'Your login', array( array( 'Username', $user->user_login ), array( 'Job list', preg_replace( '#^https?://#', '', self::url() ) ) ) ),
 					array( 'steps', 'Getting started', array( 'Tap “Set my password” and choose a strong password.', 'Log in: you land on your job list.', class_exists( 'Two_Factor_Core' ) ? 'Set up the two-step login (an authenticator app on your phone) when it asks.' : 'Keep your password to yourself; each person at the shop can have their own login.' ) ),
 					array( 'buttons', array( array( 'Set my password', $set, true ), array( 'Open the job list', self::url(), false ) ) ),
