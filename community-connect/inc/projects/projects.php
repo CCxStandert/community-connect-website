@@ -397,6 +397,11 @@ add_filter( 'body_class', function ( $c ) {
 		if ( 'build' === cc_project_get( get_queried_object_id(), 'look' ) ) {
 			$c[] = 'cc-proj--story'; // a build page reads like a story: same paper, type and hairlines
 		}
+		// A story laid out in rows (splits, pairs, text rows) reads as one grid, edge to edge.
+		$body = (string) get_post_field( 'post_content', get_queried_object_id() );
+		if ( false !== strpos( $body, 'cc-row' ) || false !== strpos( $body, 'cc-split' ) ) {
+			$c[] = 'cc-grid-story';
+		}
 	}
 	if ( is_post_type_archive( CC_PROJECT ) ) {
 		$c[] = 'cc-projects-page';

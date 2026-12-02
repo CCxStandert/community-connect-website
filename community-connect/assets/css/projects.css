@@ -26,7 +26,7 @@
 .cc-pfeat__img img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .5s ease; }
 .cc-pfeat:hover .cc-pfeat__img img { transform: scale(1.03); }
 @media (min-width: 760px) {
-	.cc-pfeat { grid-template-columns: 1fr 1fr; }
+	.cc-pfeat { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 	.cc-pfeat__txt { padding: 24px 40px 32px; border-right: var(--line); }
 	.cc-pfeat__img { aspect-ratio: auto; min-height: 440px; }
 }
@@ -184,7 +184,7 @@
 .cc-pend__btn:hover { background: var(--pink); color: var(--ink); }
 @media (min-width: 980px) { .cc-pend__in { padding: 40px; } }
 .cc-pnav { background: var(--ink); color: var(--paper); padding: 22px 0 26px; }
-.cc-pnav__in { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding-inline: 16px; }
+.cc-pnav__in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding-inline: 16px; }
 .cc-pnav__in a { display: block; padding-top: 12px; border-top: 1.5px solid var(--paper); color: inherit; text-decoration: none; }
 .cc-pnav__in a:last-child { text-align: right; }
 .cc-pnav small { display: block; margin-bottom: 6px; font: var(--mono); letter-spacing: .1em; text-transform: uppercase; opacity: .7; }
@@ -634,7 +634,7 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 .cc-split > .wp-block-quote cite { font: 500 12px/1.3 var(--plex); letter-spacing: .08em; text-transform: uppercase; font-style: normal; }
 .cc-split > .wp-block-image img { width: 100%; height: 100%; min-height: 280px; object-fit: cover; display: block; border: 1.5px solid #141217; border-top: 0; box-sizing: border-box; }
 @media (min-width: 760px) {
-	.cc-split { grid-template-columns: 1fr 1fr; }
+	.cc-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 	.cc-split > .wp-block-quote { padding: 48px 56px; }
 	.cc-split > .wp-block-image img { border-top: 1.5px solid #141217; border-left: 0; min-height: 440px; }
 }
@@ -795,7 +795,7 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 @media (min-width: 900px) {
 	.cc-pbody > .cc-redition { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: 56px; padding: 56px 40px 48px; }
 	.cc-redition__head { grid-row: span 2; align-self: start; flex-direction: column; align-items: flex-start; gap: 22px; }
-	.cc-redition__pods { grid-template-columns: 1fr 1fr; gap: 32px; }
+	.cc-redition__pods { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; }
 	.cc-redition__more { grid-column: 2; }
 }
 
@@ -964,7 +964,7 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 /* ---------- Split sections and sliders (story look) ----------
    After standert.de: a photo and a text panel side by side in a hairline grid, full width; the panel can be
    colour-blocked (pink, ochre, ink, sand). Sliders are full-bleed photo runs with arrows, dashes and pause. */
-.cc-pbody > .cc-split { display: grid; grid-template-columns: 1fr 1fr; gap: 0; max-width: none; margin: 72px 0; padding: 0; border-block: 1px solid var(--ink); }
+.cc-pbody > .cc-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0; max-width: none; margin: 72px 0; padding: 0; border-block: 1px solid var(--ink); }
 .cc-pbody > .cc-split + .cc-split { margin-top: -73px; }
 .cc-split > .wp-block-column { margin: 0 !important; min-width: 0; flex-basis: auto !important; }
 .cc-split__media { position: relative; min-height: min(78vh, 760px); background: var(--sand); }
@@ -987,7 +987,7 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 .cc-split.is-sand > .cc-split__text { background: var(--sand); }
 .cc-split.is-ink a, .cc-split.is-ochre a { color: inherit; }
 @media (max-width: 781px) {
-	.cc-pbody > .cc-split { grid-template-columns: 1fr; margin: 48px 0; }
+	.cc-pbody > .cc-split { grid-template-columns: minmax(0, 1fr); margin: 48px 0; }
 	.cc-pbody > .cc-split + .cc-split { margin-top: -49px; }
 	.cc-split__media, .cc-split.is-flip > .cc-split__media { order: 0; min-height: 0; aspect-ratio: 4 / 5; }
 	.cc-split__text, .cc-split.is-flip > .cc-split__text { border: 0; border-top: 1px solid var(--ink); padding: 32px 20px 40px; }
@@ -1014,3 +1014,65 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 	.cc-slider > .wp-block-image { height: auto; aspect-ratio: 4 / 5; }
 	.cc-slider__btn { display: none; }
 }
+
+/* ---------- Grid stories: the whole story as one grid of full-width rows (after standert.de) ----------
+   Every row sits edge to edge on the same two columns, divided by hairlines: splits (photo | words),
+   pairs (photo | photo), full photos, sliders, text rows (label | words), colour-blocked voices, day openers. */
+.cc-grid-story { --g-pad: clamp(20px, 4vw, 56px); --g-font: var(--wp--preset--font-family--inter-tight, 'Inter Tight', sans-serif); }
+.cc-grid-story .cc-pbody { padding-bottom: 0; border-bottom: 1px solid var(--ink); }
+.cc-grid-story .cc-pbody > * { max-width: none !important; margin: 0 !important; box-sizing: border-box; border-top: 1px solid var(--ink); }
+.cc-grid-story .cc-pbody > .cc-split, .cc-grid-story .cc-pbody > .cc-slidewrap { border-bottom: 0; }
+.cc-grid-story .cc-pbody p, .cc-grid-story .cc-pbody li { font-family: var(--g-font); font-size: clamp(17px, 1.3vw, 19px); line-height: 1.6; letter-spacing: 0; }
+.cc-grid-story .cc-pbody p.is-style-note, .cc-grid-story .cc-pbody p.cc-snote { font: 400 32px/1 'Reenie Beanie', cursive !important; color: #A56C12 !important; }
+/* Text rows: a label in the left half, the words in the right half. */
+.cc-grid-story .cc-row--text { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: var(--g-pad) 0; background: linear-gradient(var(--ink), var(--ink)) 50% 0 / 1px 100% no-repeat; }
+.cc-grid-story .cc-row--text > * { grid-column: 2; max-width: 40em; margin: 0 var(--g-pad) 1em !important; }
+.cc-grid-story .cc-row--text > :last-child { margin-bottom: 0 !important; }
+.cc-grid-story .cc-row--text > .cc-row__label { grid-column: 1; grid-row: 1 / span 40; align-self: start; position: sticky; top: 96px; font: 500 12px/1.3 var(--plex, monospace) !important; letter-spacing: .08em; text-transform: uppercase; }
+/* Splits inside the grid. */
+.cc-grid-story .cc-split__text { gap: 0; padding: var(--g-pad); }
+.cc-grid-story .cc-split__text > * { margin: 0 0 1em !important; max-width: 40em; }
+.cc-grid-story .cc-split__text > :last-child { margin-bottom: 0 !important; }
+.cc-grid-story .cc-split__media { min-height: min(86vh, 820px); }
+.cc-grid-story .cc-split.is-tape > .cc-split__media { background: var(--ink); display: grid; place-items: center; padding: var(--g-pad); }
+.cc-grid-story .cc-split.is-tape .cc-stape { position: static; width: 100%; max-width: 640px; margin: 0; padding: 0; color: var(--paper); }
+.cc-grid-story .cc-split.is-tape .cc-stape__in { max-width: none; margin: 0; }
+/* Voices on their own: a colour band, the words in the right half. */
+.cc-grid-story .cc-row--voice { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: var(--g-pad) 0; }
+.cc-grid-story .cc-row--voice > .wp-block-quote { grid-column: 2; margin: 0 var(--g-pad) !important; padding: 0; border: 0; }
+.cc-grid-story .cc-row--voice .wp-block-quote p, .cc-grid-story .cc-split__text .wp-block-quote p { font: 500 clamp(21px, 2vw, 30px)/1.28 var(--g-font); letter-spacing: -.015em; }
+.cc-grid-story .cc-row--voice cite { display: block; margin-top: 18px; font: 500 12px/1 var(--plex, monospace); letter-spacing: .08em; text-transform: uppercase; font-style: normal; }
+.cc-grid-story .cc-row.is-pink { background: var(--pink); }
+.cc-grid-story .cc-row.is-ochre { background: var(--ochre); color: #fff; }
+.cc-grid-story .cc-row.is-ink { background: var(--ink); color: var(--paper); }
+/* Photos: pairs share a row, singles fill it. */
+.cc-grid-story .cc-pbody > .cc-pair { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 !important; padding: 0; }
+.cc-grid-story .cc-pair > .wp-block-image { width: auto !important; margin: 0 !important; height: clamp(360px, 46vw, 860px); }
+.cc-grid-story .cc-pair > .wp-block-image + .wp-block-image { border-left: 1px solid var(--ink); }
+.cc-grid-story .cc-pair img, .cc-grid-story .cc-full img { width: 100% !important; height: 100% !important; object-fit: cover; display: block; }
+.cc-grid-story .cc-pbody > .cc-full { height: min(92vh, 62vw); padding: 0; }
+.cc-grid-story .cc-pair figcaption, .cc-grid-story .cc-full figcaption { position: absolute; left: 16px; bottom: 14px; margin: 0; padding: 0; color: #fff; font: 500 11px/1.3 var(--plex, monospace); letter-spacing: .06em; text-transform: uppercase; text-shadow: 0 0 6px rgba(0,0,0,.6); background: none; }
+.cc-grid-story .cc-pair > .wp-block-image, .cc-grid-story .cc-pbody > .cc-full { position: relative; }
+/* Tape on its own: centred on black. */
+.cc-grid-story .cc-row--tape { background: var(--ink); padding: var(--g-pad); }
+.cc-grid-story .cc-row--tape .cc-stape { max-width: 720px; margin: 0 auto; padding: 0; color: var(--paper); }
+/* Day openers and the map join the grid. */
+.cc-grid-story .cc-pbody > .cc-sday { padding: 0; gap: 0; }
+.cc-grid-story .cc-sday__l, .cc-grid-story .cc-sday__r { padding: var(--g-pad); }
+.cc-grid-story .cc-pbody > .cc-sroute { border-bottom: 0; }
+.cc-grid-story .cc-pbody > .cc-thanks, .cc-grid-story .cc-pbody > .cc-partners, .cc-grid-story .cc-pbody > .cc-thanks__list { padding: var(--g-pad); }
+.cc-grid-story .cc-pbody > .cc-thanks + .cc-thanks__list { border-top: 0; padding-top: 0; }
+@media (min-width: 900px) {
+	.cc-grid-story .cc-sday { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+	.cc-grid-story .cc-sday__r { border-left: 1px solid var(--ink); }
+}
+@media (max-width: 781px) {
+	.cc-grid-story .cc-row--text, .cc-grid-story .cc-row--voice { grid-template-columns: minmax(0, 1fr); background: none; }
+	.cc-grid-story .cc-row--text > *, .cc-grid-story .cc-row--voice > .wp-block-quote { grid-column: 1; }
+	.cc-grid-story .cc-row--text > .cc-row__label { position: static; grid-row: auto; margin-bottom: 1.2em !important; }
+	.cc-grid-story .cc-pair > .wp-block-image { height: 62vw; }
+	.cc-grid-story .cc-split__media { min-height: 0; width: 100%; }
+	.cc-grid-story .cc-pbody > .cc-full { height: 80vw; }
+}
+@media (min-width: 1360px) { .cc-grid-story .cc-srail { display: none; } }
+.cc-grid-story .cc-pbody h2.cc-row__head, .cc-grid-story .cc-split__text > h2, .cc-grid-story .cc-row--text > h2 { font: 500 clamp(30px, 3.2vw, 46px)/1.08 var(--g-font); letter-spacing: -.02em; margin-bottom: .6em !important; }
