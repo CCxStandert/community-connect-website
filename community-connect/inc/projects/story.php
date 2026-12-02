@@ -767,6 +767,11 @@ add_filter( 'render_block', function ( $html, $block ) {
 	if ( 'core/gallery' !== ( $block['blockName'] ?? '' ) || ! is_singular( CC_PROJECT ) || 'story' !== cc_project_get( get_queried_object_id(), 'look' ) ) {
 		return $html;
 	}
+	// A slider is a full-bleed carousel, not a justified row.
+	if ( false !== strpos( (string) ( $block['attrs']['className'] ?? '' ), 'cc-slider' ) ) {
+		wp_enqueue_script( 'cc-story', get_theme_file_uri( 'assets/js/story.js' ), array(), wp_get_theme()->get( 'Version' ), array( 'in_footer' => true, 'strategy' => 'defer' ) );
+		return $html;
+	}
 	$sum  = 0;
 	$html = preg_replace_callback( '~<figure class="wp-block-image([^"]*)"([^>]*)>(.*?)</figure>~s', function ( $m ) use ( &$sum ) {
 		if ( ! preg_match( '~wp-image-(\d+)~', $m[3], $id ) ) {
@@ -858,6 +863,8 @@ function draw(i){var d=data.days[i],P=d.p,lo=d.lo,hi=d.hi,K=P[P.length-1][0]||1,
 var tick=false;
 function upd(){tick=false;var mid=innerHeight*.45,i=-1;for(var j=0;j<heads.length;j++){if(heads[j].getBoundingClientRect().top<mid)i=j;}
   var eb=end.getBoundingClientRect().bottom;var on=i>=0&&eb>innerHeight*.6&&heads[i].getBoundingClientRect().bottom<innerHeight*.25;r.classList.toggle('is-on',on);if(!on)return;
+  /* Full-width splits and sliders run under the rail: step aside while one is in the middle of the screen. */
+  var hm=innerHeight*.5;r.classList.toggle('is-under',[].some.call(document.querySelectorAll('.cc-split,.cc-slidewrap'),function(x){var b=x.getBoundingClientRect();return b.top<hm+140&&b.bottom>hm-140;}));
   var n=+heads[i].dataset.day-1;if(n!==cur){cur=n;draw(n);}
   var top=heads[i].getBoundingClientRect().top,nx=heads[i+1]?heads[i+1].getBoundingClientRect().top:eb-innerHeight*.6+mid,f=Math.max(0,Math.min(1,(mid-top)/Math.max(1,nx-top)));
   var d=data.days[n];el.m.setAttribute('x1',(f*200).toFixed(1));el.m.setAttribute('x2',(f*200).toFixed(1));el.km.textContent=Math.round(f*d.km)+' / '+Math.round(d.km)+' km';el.bar.style.width=(f*100).toFixed(1)+'%';}

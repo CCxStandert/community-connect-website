@@ -410,6 +410,7 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 @media (min-width: 1360px) {
 	.cc-srail { left: 24px; right: auto; bottom: auto; top: 50%; width: 176px; display: flex; flex-direction: column; gap: 10px; padding: 0; background: none; border: 0; align-items: stretch; transform: translateY(-50%); opacity: 0; pointer-events: none; transition: opacity .25s; }
 	.cc-srail.is-on { transform: translateY(-50%); opacity: 1; pointer-events: auto; }
+	.cc-srail.is-on.is-under { opacity: 0; pointer-events: none; }
 	.cc-srail__k { display: block; margin: 0; font: 500 11px/1 'IBM Plex Mono', monospace; letter-spacing: .08em; text-transform: uppercase; }
 	.cc-srail__n { font-size: 64px; line-height: .85; letter-spacing: -.06em; }
 	.cc-srail__t { font-size: 17px; line-height: 1.15; white-space: normal; }
@@ -958,4 +959,58 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 @media (min-width: 980px) {
 	.cc-phero__stage .cc-phero__eye { top: 28px; padding-inline: 40px; }
 	.cc-phero__lockup { padding: 0 40px 36px; }
+}
+
+/* ---------- Split sections and sliders (story look) ----------
+   After standert.de: a photo and a text panel side by side in a hairline grid, full width; the panel can be
+   colour-blocked (pink, ochre, ink, sand). Sliders are full-bleed photo runs with arrows, dashes and pause. */
+.cc-pbody > .cc-split { display: grid; grid-template-columns: 1fr 1fr; gap: 0; max-width: none; margin: 72px 0; padding: 0; border-block: 1px solid var(--ink); }
+.cc-pbody > .cc-split + .cc-split { margin-top: -73px; }
+.cc-split > .wp-block-column { margin: 0 !important; min-width: 0; flex-basis: auto !important; }
+.cc-split__media { position: relative; min-height: min(78vh, 760px); background: var(--sand); }
+.cc-pbody .cc-split .cc-split__media > .wp-block-image { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
+.cc-pbody .cc-split .cc-split__media img { width: 100% !important; height: 100% !important; max-width: none !important; object-fit: cover; display: block; }
+.cc-pbody .cc-split .cc-split__media figcaption { position: absolute; left: 16px; bottom: 14px; margin: 0; padding: 0; color: #fff; font: 500 11px/1.3 var(--plex, monospace); letter-spacing: .06em; text-transform: uppercase; text-shadow: 0 0 6px rgba(0,0,0,.6); }
+.cc-split__text { display: flex; flex-direction: column; justify-content: center; gap: 22px; padding: clamp(32px, 5vw, 72px); border-left: 1px solid var(--ink); background: var(--paper); color: var(--ink); }
+.cc-split.is-flip > .cc-split__media { order: 2; }
+.cc-split.is-flip > .cc-split__text { border-left: 0; border-right: 1px solid var(--ink); }
+.cc-split__text > * { margin: 0 !important; max-width: 34ch; }
+.cc-split__text > p { max-width: 44ch; font: 400 clamp(17px, 1.35vw, 20px)/1.55 var(--wp--preset--font-family--inter-tight, 'Inter Tight', sans-serif); }
+.cc-split__text > h2, .cc-split__text > h3 { font: 500 clamp(30px, 3.2vw, 46px)/1.08 var(--wp--preset--font-family--inter-tight, 'Inter Tight', sans-serif); letter-spacing: -.02em; }
+.cc-split__text .cc-split__eye { font: 500 12px/1.3 var(--plex, monospace); letter-spacing: .08em; text-transform: uppercase; }
+.cc-split__text .wp-block-quote { border: 0; padding: 0; }
+.cc-split__text .wp-block-quote p { margin: 0; font: 500 clamp(24px, 2.4vw, 34px)/1.25 var(--wp--preset--font-family--inter-tight, 'Inter Tight', sans-serif); letter-spacing: -.015em; }
+.cc-split__text .wp-block-quote cite { display: block; margin-top: 18px; font: 500 12px/1 var(--plex, monospace); letter-spacing: .08em; text-transform: uppercase; font-style: normal; }
+.cc-split.is-pink > .cc-split__text { background: var(--pink); }
+.cc-split.is-ochre > .cc-split__text { background: var(--ochre); color: #fff; }
+.cc-split.is-ink > .cc-split__text { background: var(--ink); color: var(--paper); }
+.cc-split.is-sand > .cc-split__text { background: var(--sand); }
+.cc-split.is-ink a, .cc-split.is-ochre a { color: inherit; }
+@media (max-width: 781px) {
+	.cc-pbody > .cc-split { grid-template-columns: 1fr; margin: 48px 0; }
+	.cc-pbody > .cc-split + .cc-split { margin-top: -49px; }
+	.cc-split__media, .cc-split.is-flip > .cc-split__media { order: 0; min-height: 0; aspect-ratio: 4 / 5; }
+	.cc-split__text, .cc-split.is-flip > .cc-split__text { border: 0; border-top: 1px solid var(--ink); padding: 32px 20px 40px; }
+}
+
+.cc-pbody > .cc-slider { position: relative; max-width: none; margin: 72px 0; padding: 0; border-block: 1px solid var(--ink); }
+.cc-slider { display: flex !important; flex-wrap: nowrap !important; gap: 0 !important; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.cc-slider::-webkit-scrollbar { display: none; }
+.cc-slider > .wp-block-image { flex: 0 0 100% !important; width: 100% !important; margin: 0 !important; scroll-snap-align: start; height: min(84vh, 880px); }
+.cc-slider > .wp-block-image img { width: 100% !important; height: 100% !important; object-fit: cover; display: block; }
+.cc-slider figcaption { display: none; }
+.cc-pbody > .cc-slidewrap { position: relative; max-width: none; margin: 72px 0; padding: 0; border-block: 1px solid var(--ink); }
+.cc-slidewrap > .cc-slider { margin: 0 !important; border: 0; }
+.cc-slider__btn { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 1px solid var(--ink); border-radius: 50%; background: #fff; color: var(--ink); cursor: pointer; }
+.cc-slider__btn--prev { left: 16px; } .cc-slider__btn--next { right: 16px; }
+.cc-slider__btn svg { width: 20px; height: 20px; }
+.cc-slider__dots { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 2; display: flex; gap: 6px; }
+.cc-slider__dots button { width: 24px; height: 14px; padding: 0; border: 0; background: none; cursor: pointer; }
+.cc-slider__dots button::before { content: ''; display: block; height: 2px; background: #fff; opacity: .45; box-shadow: 0 0 3px rgba(0,0,0,.35); }
+.cc-slider__dots button[aria-current="true"]::before { opacity: 1; }
+.cc-slider__pause { position: absolute; right: 16px; bottom: 14px; z-index: 2; width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: #fff; color: var(--ink); cursor: pointer; }
+.cc-slider__pause svg { width: 12px; height: 12px; }
+@media (max-width: 781px) {
+	.cc-slider > .wp-block-image { height: auto; aspect-ratio: 4 / 5; }
+	.cc-slider__btn { display: none; }
 }
