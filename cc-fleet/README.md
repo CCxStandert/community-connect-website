@@ -56,6 +56,8 @@ Install an SMTP plugin (e.g. WP Mail SMTP) and send through a real mailbox
 - Fleet grids refresh their status pills from the API after load, so full-page caching is safe.
   Don't cache `/wp-json/cc/v1/*` (responses already send `no-store`).
 
+## 0.33.2: My rides, the crew app and the workshop tell page caches not to store them (DONOTCACHEPAGE)
+
 ## 0.33.1: The real Community Connect logo in the crew app and the workshop view
 
 ## 0.33.0: The bike shop can contact riders

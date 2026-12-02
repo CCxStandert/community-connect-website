@@ -22,11 +22,23 @@ class CC_Fleet_Me {
 	/** Bump when the sharing agreement changes, so everyone ticks it again. */
 	const AGREEMENT = '2026-12b'; // 2026-12b: our bike shop may contact the riders who had a bike it repairs.
 
+	public static function no_page_cache() {
+		$path = (string) wp_parse_url( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH ); // phpcs:ignore
+		$post = get_queried_object();
+		$mine = preg_match( '#/(my-rides|crew|workshop)(/|$)#', $path ) || isset( $_GET['cc_fleet_app'] ) || isset( $_GET['cc_fleet_shop'] ) // phpcs:ignore
+			|| ( $post instanceof WP_Post && has_shortcode( (string) $post->post_content, 'cc_my_rides' ) );
+		if ( $mine && ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true );
+		}
+	}
+
 	public static function init() {
 		add_action( 'rest_api_init', array( __CLASS__, 'routes' ) );
 		add_action( 'template_redirect', array( __CLASS__, 'sign_in_from_link' ), 1 );
 		add_shortcode( 'cc_my_rides', array( __CLASS__, 'shortcode' ) );
 		add_filter( 'wp_robots', array( __CLASS__, 'noindex' ) );
+		// Page caches (WP Super Cache, W3TC…) must never store My rides, the crew app or the workshop.
+		add_action( 'template_redirect', array( __CLASS__, 'no_page_cache' ), -1 );
 	}
 
 	/* ---------- Tokens ---------- */
