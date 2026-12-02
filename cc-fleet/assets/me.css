@@ -38,6 +38,9 @@
 .cc-me__btn:disabled { opacity: .5; cursor: wait; }
 .cc-me__form { display: grid; gap: 10px; margin-top: 4px; padding: 14px; border: var(--line); border-radius: 14px; background: #fff; }
 .cc-me__form[hidden], .cc-me__msg[hidden] { display: none; }
+.cc-me__form--ask { background: #FFB1EC; }
+.cc-me__form label.cc-me__radio { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border: 1.5px solid var(--ink); border-radius: 12px; background: #fff; font-weight: 600; font-size: 15px; cursor: pointer; }
+.cc-me__form label.cc-me__radio input { width: 20px; min-height: 0; height: 20px; margin: 0; accent-color: #141217; }
 .cc-me__ftitle { margin: 0; font: 700 16px/1.2 'Inter Tight', sans-serif; }
 .cc-me__form label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
 .cc-me__form small { font-weight: 400; color: var(--muted); }

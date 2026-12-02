@@ -56,6 +56,20 @@ Install an SMTP plugin (e.g. WP Mail SMTP) and send through a real mailbox
 - Fleet grids refresh their status pills from the API after load, so full-page caching is safe.
   Don't cache `/wp-json/cc/v1/*` (responses already send `no-store`).
 
+## 0.29.0: Extend until the next rider
+
+On a loan (Fleet Manager and crew app), when the next confirmed booking on the same bike starts within
+7 days of this one's end: "Extend until … and hand straight to …". The end date moves to the next
+rider's start, the two loans are linked, and the rider is asked (email + My rides) whether everything
+is fine on the bike and if they're happy to hand it over directly:
+
+- All good → both riders get the intro email to agree a time.
+- Something needs attention → the message goes on the bike's care record, the crew gets an email,
+  and decides: "Go ahead" (introduce them) or "Undo".
+- Rather bring it back → back to the original return date, unlinked, the crew gets a note.
+
+The question email is held for review like the other rider emails when that setting is on.
+
 ## 0.28.0: Crew app (beta)
 
 A phone-friendly app at `/crew/` for the day-to-day: Today, Calendar, Bikes, Requests, Handoffs.

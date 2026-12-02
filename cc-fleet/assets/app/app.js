@@ -55,15 +55,16 @@
     var hand = L.filter(function (l) { return l.status === 'approved' && l.start <= add(t, 1) && l.pickup && l.pickup.mode === 'rider' && l.pickup.fromLoan; });
     var dueBack = L.filter(function (l) { return l.status === 'out' && l.end <= t && !(l.next && l.next.start <= add(t, 1)); });
     var toCheck = L.filter(function (l) { return l.status === 'returned' && !l.checked && l.end >= add(t, -14); });
+    var flagged = L.filter(function (l) { return l.hc.state === 'flagged' && (l.status === 'approved' || l.status === 'out'); });
     var soon = L.filter(function (l) { return l.status === 'approved' && l.start > t && l.start <= add(t, 14); });
-    return { reqs: reqs, goOut: goOut, hand: hand, dueBack: dueBack, toCheck: toCheck, soon: soon };
+    return { flagged: flagged, reqs: reqs, goOut: goOut, hand: hand, dueBack: dueBack, toCheck: toCheck, soon: soon };
   }
 
   /* ---------- shell ---------- */
   function render() {
     var x = lists();
     var tabs = [
-      ['today', 'Today', x.goOut.length + x.hand.length + x.dueBack.length + x.toCheck.length],
+      ['today', 'Today', x.flagged.length + x.goOut.length + x.hand.length + x.dueBack.length + x.toCheck.length],
       ['cal', 'Calendar', 0],
       ['bikes', 'Bikes', 0],
       ['reqs', 'Requests', x.reqs.length],
@@ -101,7 +102,9 @@
       '<div style="height:18px"></div>' + block('Rider to rider', x.hand.map(function (l) {
         return '<button type="button" class="ln" data-loan="' + l.id + '"><b>' + esc(bname(l.bike)) + '</b><span class="sub">' + esc(l.pickup.from) + ' → ' + esc(l.rider) + ' · ' + esc(nice(l.start)) + ' · Mark handed over →</span></button>';
       }), 'No rider-to-rider handoffs today.') + '</div>';
-    h += '<div class="col">' + block('Back · check it', x.toCheck.map(function (l) { return line(l, 'Return check', true); }), 'Nothing waiting to be checked.') +
+    h += '<div class="col">' + (x.flagged.length ? block('Flagged before a handoff', x.flagged.map(function (l) {
+        return '<button type="button" class="ln hot" data-loan="' + l.id + '"><b>' + esc(bname(l.bike)) + '</b> · ' + esc(l.rider) + '<span class="sub">“' + esc(l.hc.note) + '” →</span></button>';
+      }), '') + '<div style="height:18px"></div>' : '') + block('Back · check it', x.toCheck.map(function (l) { return line(l, 'Return check', true); }), 'Nothing waiting to be checked.') +
       '<div style="height:18px"></div>' + block('Due back', x.dueBack.map(function (l) { return line(l, 'Return check'); }), 'Nobody else is due back.') + '</div>';
     h += '<div class="col' + (x.reqs.length ? ' pink' : '') + '">' + block('Needs a yes', x.reqs.slice(0, 6).map(function (l) {
       return '<button type="button" class="ln" data-loan="' + l.id + '"><b>' + esc(l.rider) + '</b> · ' + esc(bshort(l.bike)) + '<span class="sub">' + esc(span(l)) + (l.clash.length ? ' · clash' : '') + ' →</span></button>';
@@ -257,6 +260,19 @@
     if (l.status === 'out' && l.next) {
       h += '<button class="b1" data-do="handed" data-id="' + l.id + '">Handed to ' + esc(l.next.rider) + '</button>';
     }
+    if (l.hc.state && l.next) {
+      var hcText = {
+        asked: 'Waiting for ' + l.rider + ' to say the bike is fine and they’re happy to hand it to ' + l.next.rider + '.' + (l.hc.from && l.hc.from !== l.end ? ' Extended from ' + short(l.hc.from) + '.' : ''),
+        ok: l.rider + ' said all good' + (l.hc.note ? ': “' + l.hc.note + '”' : '.'),
+        flagged: l.rider + ' flagged: “' + l.hc.note + '”'
+      }[l.hc.state] || '';
+      h += '<p class="note' + (l.hc.state === 'flagged' ? ' wax' : '') + '" style="margin:0">' + esc(hcText) + '</p>';
+      if (l.hc.state !== 'ok') h += '<button class="' + (l.hc.state === 'flagged' ? 'b1' : 'b2') + '" data-do="hc_go" data-id="' + l.id + '">Go ahead: introduce them</button>';
+      if (l.hc.from) h += '<button class="b2" data-do="hc_undo" data-id="' + l.id + '">Undo: back on ' + esc(short(l.hc.from)) + '</button>';
+    }
+    if (l.extend) {
+      h += '<button class="b3" data-ask-extend="' + l.id + '">' + (l.extend.gap ? 'Extend until ' + esc(short(l.extend.start)) + ' · hand to ' : 'Hand straight to ') + esc(l.extend.rider) + '</button>';
+    }
     if (l.status === 'out' || (l.status === 'returned' && !l.checked)) {
       h += '<button class="' + (l.status === 'out' && l.next ? 'b2' : 'b1') + '" data-check="' + l.id + '">Return the bike · checklist</button>';
     }
@@ -270,6 +286,18 @@
     var l = loan(id);
     sheet('<p class="m">[Decline · loan #' + l.id + ']</p><h2>Decline ' + esc(l.rider) + '?</h2><p>' + esc(bname(l.bike)) + ' · ' + esc(span(l)) + '</p><p class="note">' + (S.review ? 'The email to the rider opens for you to check before it goes out.' : 'The rider gets the decline email straight away.') + '</p>' +
       '<div class="acts"><button class="b1" data-do="decline" data-id="' + l.id + '">Yes, decline</button><button class="b2" data-loan="' + l.id + '">Back</button></div>');
+  }
+
+  function extendSheet(id) {
+    var l = loan(id), e = l.extend;
+    var h = '<p class="m">[Handoff to the next rider · loan #' + l.id + ']</p><h2>' + (e.gap ? 'Keep it until ' + esc(short(e.start)) + '?' : 'Hand it straight on?') + '</h2>' +
+      '<p>' + esc(bname(l.bike)) + ': ' + esc(l.rider) + ' → ' + esc(e.rider) + ' on ' + esc(nice(e.start)) + '.</p>' +
+      '<dl class="kv">' + (e.gap ? '<dt class="m">Return</dt><dd>' + esc(nice(l.end)) + ' → ' + esc(nice(e.start)) + ' (+' + e.gap + ' d)</dd>' : '') +
+      '<dt class="m">Asks</dt><dd>' + esc(l.rider) + ' gets an email: is everything fine on the bike, and happy to hand it over directly? Anything flagged goes on the bike’s record.</dd>' +
+      '<dt class="m">Then</dt><dd>Once ' + esc(l.rider) + ' says all good, both riders get the intro email to agree a time.</dd></dl>' +
+      (S.review ? '<p class="note">The email opens for you to check before it goes out.</p>' : '') +
+      '<div class="acts"><button class="b1" data-do="extend" data-id="' + l.id + '">' + (e.gap ? 'Extend & ask ' : 'Ask ') + esc(l.rider) + '</button><button class="b2" data-loan="' + l.id + '">Back</button></div>';
+    sheet(h);
   }
 
   function handoverSheet(id) {
@@ -358,7 +386,7 @@
   }
 
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-go],[data-loan],[data-bike],[data-close],[data-do],[data-cal],[data-reload],[data-handover],[data-check],[data-yn],[data-star],[data-check-go],[data-ask-decline]');
+    var t = e.target.closest('[data-go],[data-loan],[data-bike],[data-close],[data-do],[data-cal],[data-reload],[data-handover],[data-check],[data-yn],[data-star],[data-check-go],[data-ask-decline],[data-ask-extend]');
     if (!t) { if (e.target === sheetEl) close(); return; }
     var ds = t.dataset;
     if (ds.go) { e.preventDefault(); view = ds.go; history.replaceState(null, '', '#' + view); render(); window.scrollTo(0, 0); return; }
@@ -367,6 +395,7 @@
     if (ds.loan) return loanSheet(+ds.loan);
     if (ds.bike) return bikeSheet(+ds.bike);
     if (ds.askDecline) return declineSheet(+ds.askDecline);
+    if (ds.askExtend) return extendSheet(+ds.askExtend);
     if (ds.handover) return handoverSheet(+ds.handover);
     if (ds.check) { check = null; return checkSheet(+ds.check); }
     if (ds.yn) { var p = ds.yn.split(':'); check.a[p[0]] = p[1]; return checkSheet(check.id); }

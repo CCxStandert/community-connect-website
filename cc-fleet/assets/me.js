@@ -31,6 +31,7 @@
 				var kind = f.getAttribute('data-form'), data = {};
 				new FormData(f).forEach(function (v, k) { data[k] = v; });
 				if (kind === 'change' && data.end < data.start) { say(msg, 'The end date is before the start.', true); return; }
+				if (kind === 'handoff' && data.answer === 'flag' && !(data.note || '').trim()) { say(msg, 'Tell us what needs attention, so we can sort it.', true); f.querySelector('textarea').focus(); return; }
 				var btn = f.querySelector('button[type=submit]'); btn.disabled = true;
 				post('/me/loans/' + id + '/' + kind, data).then(function (res) {
 					btn.disabled = false;

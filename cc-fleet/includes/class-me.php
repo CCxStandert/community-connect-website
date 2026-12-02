@@ -172,6 +172,7 @@ class CC_Fleet_Me {
 		register_rest_route( $ns, '/me/link', array( 'methods' => 'POST', 'callback' => array( __CLASS__, 'api_link' ), 'permission_callback' => '__return_true' ) );
 		register_rest_route( $ns, '/me/loans/(?P<id>\d+)/cancel', array( 'methods' => 'POST', 'callback' => array( __CLASS__, 'api_cancel' ), 'permission_callback' => '__return_true' ) );
 		register_rest_route( $ns, '/me/loans/(?P<id>\d+)/change', array( 'methods' => 'POST', 'callback' => array( __CLASS__, 'api_change' ), 'permission_callback' => '__return_true' ) );
+		register_rest_route( $ns, '/me/loans/(?P<id>\d+)/handoff', array( 'methods' => 'POST', 'callback' => array( __CLASS__, 'api_handoff' ), 'permission_callback' => '__return_true' ) );
 		register_rest_route( $ns, '/me/loans/(?P<id>\d+)/calendar', array( 'methods' => 'GET', 'callback' => array( __CLASS__, 'api_ics' ), 'permission_callback' => '__return_true' ) );
 	}
 
@@ -295,6 +296,24 @@ class CC_Fleet_Me {
 			'Change them on the loan page; the rider gets the new dates by email.',
 		) ), admin_url( 'admin.php?page=cc-fleet-loan&id=' . $l->id ), 'Open the loan' );
 		return self::json( array( 'ok' => true, 'message' => 'Sent to the crew. You’ll get an email when the dates are changed.' . ( $free ? '' : ' Heads-up: the bike is booked on some of those days.' ) ) );
+	}
+
+	/** Keep it until the next rider: all good / something needs attention / I'd rather bring it back. */
+	public static function api_handoff( WP_REST_Request $req ) {
+		$own = self::own_loan( $req );
+		if ( is_wp_error( $own ) ) {
+			return $own;
+		}
+		list( , $l ) = $own;
+		$answer = sanitize_key( (string) $req->get_param( 'answer' ) );
+		if ( ! in_array( $answer, array( 'ok', 'flag', 'no' ), true ) ) {
+			return new WP_Error( 'cc_answer', 'Pick one of the three answers.', array( 'status' => 400 ) );
+		}
+		$res = CC_Fleet_Handoff::answer( $l, $answer, sanitize_textarea_field( (string) $req->get_param( 'note' ) ) );
+		if ( is_wp_error( $res ) ) {
+			return new WP_Error( $res->get_error_code(), $res->get_error_message(), array( 'status' => 400 ) );
+		}
+		return self::json( array( 'ok' => true, 'message' => $res ) );
 	}
 
 	/** Add to calendar: one all-day event covering the loan. */
@@ -458,7 +477,11 @@ class CC_Fleet_Me {
 						unset( $rows[ $i ] );
 					}
 				}
-				array_unshift( $rows, array( $x[1], sprintf( $x[2], $name, self::fmt( $x[0]->{$x[3]} ) ) ) );
+				$text = sprintf( $x[2], $name, self::fmt( $x[0]->{$x[3]} ) );
+				if ( 'Return' === $x[1] && 'asked' === CC_Fleet_Handoff::check_state( $l ) ) {
+					$text = 'Waiting for your answer below: hand it straight to ' . $name . ' on ' . self::fmt( $l->end_date ) . ( $l->ext_from && $l->ext_from !== $l->end_date ? ', or bring it back on ' . self::fmt( $l->ext_from ) . ' as planned.' : ', or bring it back to us.' );
+				}
+				array_unshift( $rows, array( $x[1], $text ) );
 				if ( $o && $o->phone && CC_Fleet_Handoff::may_share( $o ) && CC_Fleet_Handoff::may_share( $me ) ) {
 					$partner[] = array( 'WhatsApp ' . $name, CC_Fleet_Phone::wa_link( $o->phone, 'Hi ' . $name . ', it’s ' . strtok( $me->name, ' ' ) . ' from Community Connect, about the handover of ' . self::bike_label( $l ) . '.' ) );
 				}
@@ -469,7 +492,7 @@ class CC_Fleet_Me {
 		$wa_link    = $wa ? 'https://wa.me/' . $wa . '?text=' . rawurlencode( 'Hi! About my bike ' . self::bike_label( $l ) . ', ' . self::dates( $l ) . ': ' ) : '';
 		ob_start();
 		?>
-		<article class="cc-me__card is-<?php echo esc_attr( $l->status ); ?>" data-loan="<?php echo (int) $l->id; ?>">
+		<article class="cc-me__card is-<?php echo esc_attr( $l->status ); ?>" id="loan-<?php echo (int) $l->id; ?>" data-loan="<?php echo (int) $l->id; ?>">
 			<div class="cc-me__pic"><?php echo $img ? '<img src="' . esc_url( $img ) . '" alt="">' : '<span>' . esc_html( $l->bike_id ? CC_Fleet_Bikes::get( $l->bike_id, 'size' ) : $l->requested_size ) . '</span>'; ?></div>
 			<div class="cc-me__body">
 				<p class="cc-me__status"><span class="cc-me__pill"><?php echo esc_html( $status[0] ); ?></span><?php echo esc_html( $status[1] ); ?></p>
@@ -489,6 +512,21 @@ class CC_Fleet_Me {
 					<?php if ( $can_change ) : ?><button type="button" class="cc-me__btn" data-act="change">Change dates</button><?php endif; ?>
 					<?php if ( 'out' !== $l->status ) : ?><button type="button" class="cc-me__btn cc-me__btn--quiet" data-act="cancel"><?php echo in_array( $l->status, array( 'approved' ), true ) ? 'Ask to cancel' : 'Cancel request'; ?></button><?php endif; ?>
 				</div>
+				<?php if ( class_exists( 'CC_Fleet_Handoff' ) && 'asked' === CC_Fleet_Handoff::check_state( $l ) ) :
+					$hrec = CC_Fleet_Handoff::receiver( $l );
+					$hnn  = $hrec ? strtok( CC_Fleet_Riders::get( $hrec->rider_id )->name ?? 'the next rider', ' ' ) : 'the next rider';
+					?>
+				<form class="cc-me__form cc-me__form--ask" data-form="handoff">
+					<p class="cc-me__ftitle"><?php echo esc_html( $l->ext_from && $l->ext_from !== $l->end_date ? 'Keep it until ' . self::fmt( $l->end_date ) . ' and hand it straight to ' . $hnn . '?' : 'Hand it straight to ' . $hnn . ' on ' . self::fmt( $l->end_date ) . '?' ); ?></p>
+					<p class="cc-me__fnote">Is everything fine on the bike, and are you happy to hand it over directly?</p>
+					<label class="cc-me__radio"><input type="radio" name="answer" value="ok" required> All good, happy to hand it over</label>
+					<label class="cc-me__radio"><input type="radio" name="answer" value="flag"> Something needs attention</label>
+					<label class="cc-me__radio"><input type="radio" name="answer" value="no"> I’d rather bring it back<?php echo $l->ext_from ? ' on ' . esc_html( self::fmt( $l->ext_from ) ) : ''; ?></label>
+					<label>What needs attention? <small>required if you flag something; it goes on the bike’s record</small><textarea name="note" rows="3"></textarea></label>
+					<button type="submit" class="cc-me__btn cc-me__btn--fill">Send</button>
+					<p class="cc-me__fnote">All our bikes run waxed chains: top up with wax-based lube only.</p>
+				</form>
+				<?php endif; ?>
 				<form class="cc-me__form" data-form="change" hidden>
 					<p class="cc-me__ftitle">Which dates instead?</p>
 					<div class="cc-me__dates2"><label>From<input type="date" name="start" value="<?php echo esc_attr( $l->start_date ); ?>" required></label><label>Until<input type="date" name="end" value="<?php echo esc_attr( $l->end_date ); ?>" required></label></div>

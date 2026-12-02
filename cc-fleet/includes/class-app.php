@@ -234,6 +234,8 @@ class CC_Fleet_App {
 				$clash[] = ( $cr ? self::first( $cr->name ) : ( 'assigned' === ( $c->status ?? '' ) ? 'Long-term rider' : 'Another booking' ) ) . ( '9999-12-31' === ( $c->end_date ?? '' ) ? ' from ' . wp_date( 'j M', strtotime( $c->start_date . ' 12:00' ) ) : ' ' . wp_date( 'j M', strtotime( $c->start_date . ' 12:00' ) ) . '–' . wp_date( 'j M', strtotime( $c->end_date . ' 12:00' ) ) );
 			}
 		}
+		$ext   = CC_Fleet_Handoff::extend_target( $l );
+		$er    = $ext ? self::rider( $ext->rider_id ) : null;
 		$check = class_exists( 'CC_Fleet_Returns' ) && 'returned' === $l->status ? CC_Fleet_Returns::for_loan( $l->id ) : null;
 		return array(
 			'id'        => (int) $l->id,
@@ -261,6 +263,8 @@ class CC_Fleet_App {
 			'pressure'  => class_exists( 'CC_Fleet_Pressure' ) && $l->bike_id ? CC_Fleet_Pressure::line_for_loan( $l ) : '',
 			'clash'     => $clash,
 			'checked'   => (bool) $check,
+			'extend'    => $ext ? array( 'id' => (int) $ext->id, 'rider' => $er ? self::first( $er->name ) : '—', 'start' => $ext->start_date, 'gap' => CC_Fleet_Loans::days_between( $l->end_date, $ext->start_date ) ) : null,
+			'hc'        => array( 'state' => (string) ( $l->hc_state ?? '' ), 'note' => (string) ( $l->hc_note ?? '' ), 'from' => (string) ( $l->ext_from ?? '' ) ),
 			'admin'     => admin_url( 'admin.php?page=cc-fleet-loan&id=' . (int) $l->id ),
 		);
 	}
@@ -370,6 +374,27 @@ class CC_Fleet_App {
 				CC_Fleet_Install::log( 'loan', $giv->id, 'handed over', 'to loan ' . $rec->id . ' (crew app)' );
 				CC_Fleet_Install::log( 'loan', $rec->id, 'handed over', 'from loan ' . $giv->id . ' (crew app)' );
 				$msg = 'Handed over: ' . CC_Fleet_Bikes::label( $giv->bike_id ) . ' is with ' . self::first( self::rider( $rec->rider_id )->name ?? '' ) . ' now.';
+				break;
+
+			case 'extend':
+				$res = CC_Fleet_Handoff::extend( $id );
+				if ( is_wp_error( $res ) ) {
+					return self::fail( $res->get_error_message() );
+				}
+				$msg = $res['msg'];
+				break;
+
+			case 'hc_go':
+				$res = CC_Fleet_Handoff::go_ahead( CC_Fleet_Loans::get( $id ) );
+				if ( is_wp_error( $res ) ) {
+					return self::fail( $res->get_error_message() );
+				}
+				$msg = 'Go ahead: both riders get the intro email.';
+				break;
+
+			case 'hc_undo':
+				CC_Fleet_Handoff::restore( CC_Fleet_Loans::get( $id ), 'Undone by the crew (crew app).' );
+				$msg = 'Undone: back to the original return date. The riders weren’t emailed.';
 				break;
 
 			case 'return':

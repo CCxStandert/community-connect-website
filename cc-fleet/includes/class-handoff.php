@@ -24,6 +24,9 @@ class CC_Fleet_Handoff {
 		add_action( 'admin_post_cc_fleet_handed_over', array( __CLASS__, 'handle_handed_over' ) );
 		add_action( 'admin_post_cc_fleet_handoff_link', array( __CLASS__, 'handle_link' ) );
 		add_action( 'admin_post_cc_fleet_handoff_unlink', array( __CLASS__, 'handle_unlink' ) );
+		add_action( 'admin_post_cc_fleet_handoff_extend', array( __CLASS__, 'handle_extend' ) );
+		add_action( 'admin_post_cc_fleet_handoff_go', array( __CLASS__, 'handle_go' ) );
+		add_action( 'admin_post_cc_fleet_handoff_undo', array( __CLASS__, 'handle_undo' ) );
 	}
 
 	/* ---------- Queries ---------- */
@@ -58,7 +61,7 @@ class CC_Fleet_Handoff {
 
 	/* ---------- Link / unlink ---------- */
 
-	public static function link( $receiver_id, $giver_id, $by = 'crew' ) {
+	public static function link( $receiver_id, $giver_id, $by = 'crew', $intro = true ) {
 		global $wpdb;
 		$rec = CC_Fleet_Loans::get( $receiver_id );
 		$giv = CC_Fleet_Loans::get( $giver_id );
@@ -73,7 +76,7 @@ class CC_Fleet_Handoff {
 		$rr = CC_Fleet_Riders::get( $rec->rider_id );
 		CC_Fleet_Install::log( 'loan', $rec->id, 'handoff linked', 'from ' . ( $gr->name ?? '' ) . ' (loan ' . $giv->id . ')' );
 		CC_Fleet_Install::log( 'loan', $giv->id, 'handoff linked', 'to ' . ( $rr->name ?? '' ) . ' (loan ' . $rec->id . ')' );
-		if ( 'approved' === $rec->status ) {
+		if ( $intro && 'approved' === $rec->status ) {
 			self::maybe_introduce( CC_Fleet_Loans::get( $rec->id ) );
 		}
 		return true;
@@ -215,6 +218,172 @@ class CC_Fleet_Handoff {
 		}
 	}
 
+
+	/* ---------- Extend until the next rider ---------- */
+
+	/** The next booking may start at most this many days after this loan ends. */
+	const EXTEND_DAYS = 7;
+
+	/**
+	 * The booking this loan could be extended to: the next confirmed loan on the same bike starting
+	 * within 7 days of this one's end, nothing else booked in between, and not linked yet.
+	 */
+	public static function extend_target( $loan ) {
+		global $wpdb;
+		if ( ! $loan || ! $loan->bike_id || ! in_array( $loan->status, array( 'approved', 'out' ), true ) || self::receiver( $loan ) ) {
+			return null;
+		}
+		$t    = CC_Fleet_Loans::table();
+		$next = $wpdb->get_row( $wpdb->prepare(
+			"SELECT * FROM $t WHERE bike_id = %d AND id <> %d AND status IN ('approved','out') AND start_date >= %s ORDER BY start_date ASC LIMIT 1",
+			$loan->bike_id, $loan->id, $loan->end_date
+		) );
+		if ( ! $next || 'approved' !== $next->status || ! empty( $next->handoff_from ) || $next->start_date > CC_Fleet_Loans::add_days( $loan->end_date, self::EXTEND_DAYS ) ) {
+			return null;
+		}
+		$between = (int) $wpdb->get_var( $wpdb->prepare(
+			"SELECT COUNT(*) FROM $t WHERE bike_id = %d AND id NOT IN (%d,%d) AND status IN ('approved','out') AND start_date <= %s AND end_date > %s",
+			$loan->bike_id, $loan->id, $next->id, $next->start_date, $loan->end_date
+		) );
+		return $between ? null : $next;
+	}
+
+	/** Where the extend-and-hand-over question stands: '' (not asked), asked, ok, flagged, declined. */
+	public static function check_state( $loan ) {
+		return (string) ( $loan->hc_state ?? '' );
+	}
+
+	/**
+	 * Keep the bike until the next rider takes over: move the end date to their start, link the two
+	 * loans and ask the rider (email + My rides) whether the bike is fine and they're happy to hand it
+	 * over. The riders are introduced once the rider says all good (or the crew says go ahead).
+	 *
+	 * @return array|WP_Error ['msg' => string]
+	 */
+	public static function extend( $loan_id ) {
+		global $wpdb;
+		$loan = CC_Fleet_Loans::get( $loan_id );
+		$next = self::extend_target( $loan );
+		if ( ! $next ) {
+			return new WP_Error( 'cc_handoff', 'There’s no confirmed booking on this bike within ' . self::EXTEND_DAYS . ' days after this one.' );
+		}
+		$orig = $loan->end_date;
+		if ( $next->start_date !== $orig ) {
+			$res = CC_Fleet_Loans::update( $loan->id, array( 'end_date' => $next->start_date ), true );
+			if ( is_wp_error( $res ) ) {
+				return $res;
+			}
+		}
+		$wpdb->update( CC_Fleet_Loans::table(), array( 'ext_from' => $orig, 'hc_state' => 'asked', 'hc_note' => '', 'hc_at' => null ), array( 'id' => (int) $loan->id ) );
+		$res = self::link( $next->id, $loan->id, 'extend', false );
+		if ( is_wp_error( $res ) ) {
+			self::restore( CC_Fleet_Loans::get( $loan->id ) );
+			return $res;
+		}
+		$loan = CC_Fleet_Loans::get( $loan->id );
+		$gr   = CC_Fleet_Riders::get( $loan->rider_id );
+		$nr   = CC_Fleet_Riders::get( $next->rider_id );
+		CC_Fleet_Install::log( 'loan', $loan->id, 'extended to next rider', CC_Fleet_Emails::nice_date( $orig ) . ' → ' . CC_Fleet_Emails::nice_date( $loan->end_date ) . ', hands to ' . ( $nr->name ?? '' ) . ' (loan ' . $next->id . ')' );
+		$sent = $gr && $gr->email ? CC_Fleet_Emails::handoff_check( $loan, $gr, $nr, $orig ) : false;
+		$who  = $gr ? strtok( $gr->name, ' ' ) : 'The rider';
+		return array( 'msg' => 'Extended to ' . CC_Fleet_Emails::nice_date( $loan->end_date ) . '. ' . ( $sent ? $who . ' is asked if the bike is fine and if they’re happy to hand it over.' : 'No email address: ask ' . $who . ' yourself.' ) );
+	}
+
+	/** Back to the original end date, and the next rider collects as before. No emails to riders. */
+	public static function restore( $loan, $why = '' ) {
+		global $wpdb;
+		if ( ! $loan ) {
+			return;
+		}
+		$rec = self::receiver( $loan );
+		if ( $rec ) {
+			$wpdb->update( CC_Fleet_Loans::table(), array( 'handoff_from' => 0, 'pickup_mode' => '' ), array( 'id' => (int) $rec->id ) );
+			CC_Fleet_Install::log( 'loan', $rec->id, 'handoff unlinked', $why ?: 'Extension undone' );
+		}
+		if ( ! empty( $loan->ext_from ) && $loan->ext_from !== $loan->end_date ) {
+			CC_Fleet_Loans::update( $loan->id, array( 'end_date' => $loan->ext_from ), true );
+		}
+		$wpdb->update( CC_Fleet_Loans::table(), array( 'ext_from' => null, 'hc_state' => '' ), array( 'id' => (int) $loan->id ) );
+		CC_Fleet_Install::log( 'loan', $loan->id, 'extension undone', $why );
+	}
+
+	/**
+	 * The rider's answer. ok: all fine, happy to hand over → introduce them. flag: something needs
+	 * attention → note on the bike's record, the crew decides. no: they'd rather bring it back → undone.
+	 *
+	 * @return string|WP_Error Message for the rider.
+	 */
+	public static function answer( $loan, $answer, $note ) {
+		global $wpdb;
+		if ( ! $loan || ! in_array( self::check_state( $loan ), array( 'asked', 'ok', 'flagged' ), true ) ) {
+			return new WP_Error( 'cc_handoff', 'There’s no open question on this booking.' );
+		}
+		$note = trim( (string) $note );
+		$rec  = self::receiver( $loan );
+		$r    = CC_Fleet_Riders::get( $loan->rider_id );
+		$name = $r->name ?? 'The rider';
+		$nn   = $rec ? strtok( CC_Fleet_Riders::get( $rec->rider_id )->name ?? 'the next rider', ' ' ) : 'the next rider';
+		$bike = CC_Fleet_Bikes::label( $loan->bike_id );
+		$link = admin_url( 'admin.php?page=cc-fleet-loan&id=' . $loan->id );
+		if ( 'flag' === $answer && '' === $note ) {
+			return new WP_Error( 'cc_note', 'Tell us what needs attention, so we can sort it.' );
+		}
+		if ( 'no' === $answer ) {
+			$orig = $loan->ext_from;
+			self::restore( $loan, $name . ' would rather bring the bike back.' );
+			CC_Fleet_Emails::wl_crew_note( $name . ': no direct handoff', $name . ' will bring the bike back', array_filter( array( $bike, 'Back to the original return date: ' . CC_Fleet_Emails::nice_date( $orig ) . '.', $note ? '“' . $note . '”' : '', 'Set a pick-up place for ' . $nn . ' as before.' ) ), $link, 'Open the loan' );
+			return 'No problem. Please bring it back on ' . CC_Fleet_Emails::nice_date( $orig ) . ' as planned.';
+		}
+		$state = 'flag' === $answer ? 'flagged' : 'ok';
+		$wpdb->update( CC_Fleet_Loans::table(), array( 'hc_state' => $state, 'hc_note' => $note, 'hc_at' => current_time( 'mysql' ) ), array( 'id' => (int) $loan->id ) );
+		CC_Fleet_Install::log( 'loan', $loan->id, 'handoff check: ' . $state, $note );
+		if ( $note && class_exists( 'CC_Fleet_Care' ) ) {
+			CC_Fleet_Care::save( $loan->bike_id, array( 'note' => ( 'flagged' === $state ? 'Flagged by ' : 'Note from ' ) . $name . ' before the handoff: ' . $note, 'date' => CC_Fleet_Settings::today() ) );
+		}
+		if ( 'flagged' === $state ) {
+			CC_Fleet_Emails::wl_crew_note( 'Flagged before handoff: ' . $bike, $name . ' flagged something on the bike', array( $bike . ': ' . $name . ' → ' . $nn . ' on ' . CC_Fleet_Emails::nice_date( $loan->end_date ), '“' . $note . '”', 'It’s on the bike’s record. Sort it out, then “Go ahead” on the loan (introduces the two riders), or undo the extension.' ), $link, 'Open the loan' );
+			return 'Thanks for flagging it. The crew will be in touch before the handoff.';
+		}
+		if ( $rec ) {
+			self::maybe_introduce( $rec );
+		}
+		return 'Thanks! You’ll get an email introducing you to ' . $nn . ', so you can agree a time.';
+	}
+
+	/** Crew: go ahead after a flag (or without waiting) → introduce the riders. */
+	public static function go_ahead( $loan ) {
+		global $wpdb;
+		$rec = self::receiver( $loan );
+		if ( ! $rec ) {
+			return new WP_Error( 'cc_handoff', 'No next rider is linked.' );
+		}
+		$wpdb->update( CC_Fleet_Loans::table(), array( 'hc_state' => 'ok' ), array( 'id' => (int) $loan->id ) );
+		CC_Fleet_Install::log( 'loan', $loan->id, 'handoff check: crew go ahead' );
+		self::maybe_introduce( $rec );
+		return true;
+	}
+
+	public static function handle_extend() {
+		$id = (int) ( $_POST['id'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification
+		self::guard( 'cc_fleet_handoff_extend_' . $id );
+		$res  = self::extend( $id );
+		self::back( admin_url( 'admin.php?page=cc-fleet-loan&id=' . $id ), is_wp_error( $res ) ? $res->get_error_message() : $res['msg'], is_wp_error( $res ) ? 'error' : 'success' );
+	}
+
+	public static function handle_go() {
+		$id = (int) ( $_POST['id'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification
+		self::guard( 'cc_fleet_handoff_go_' . $id );
+		$res = self::go_ahead( CC_Fleet_Loans::get( $id ) );
+		self::back( admin_url( 'admin.php?page=cc-fleet-loan&id=' . $id ), is_wp_error( $res ) ? $res->get_error_message() : 'Go ahead: both riders get the intro email.', is_wp_error( $res ) ? 'error' : 'success' );
+	}
+
+	public static function handle_undo() {
+		$id = (int) ( $_POST['id'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification
+		self::guard( 'cc_fleet_handoff_undo_' . $id );
+		self::restore( CC_Fleet_Loans::get( $id ), 'Undone by the crew.' );
+		self::back( admin_url( 'admin.php?page=cc-fleet-loan&id=' . $id ), 'Extension undone: back to the original return date. The riders weren’t emailed.' );
+	}
+
 	/* ---------- Admin ---------- */
 
 	private static function guard( $action ) {
@@ -318,9 +487,13 @@ class CC_Fleet_Handoff {
 		$giv = self::giver( $loan );
 		$rec = self::receiver( $loan );
 		$nxt = $rec ? null : CC_Fleet_Loans::next_loan( $loan );
-		if ( ! $giv && ! $rec && ! ( $nxt && self::fits( $loan, $nxt ) && empty( $nxt->handoff_from ) ) ) {
+		$ext = $rec ? null : self::extend_target( $loan );
+		if ( ! $giv && ! $rec && ! $ext && ! ( $nxt && self::fits( $loan, $nxt ) && empty( $nxt->handoff_from ) ) ) {
 			return;
 		}
+		$form = function ( $action, $label, $primary = false, $after = '' ) use ( $loan ) {
+			return '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:inline-block;margin:0 6px 6px 0">' . wp_nonce_field( $action . '_' . $loan->id, '_wpnonce', true, false ) . '<input type="hidden" name="action" value="' . esc_attr( $action ) . '"><input type="hidden" name="id" value="' . (int) $loan->id . '"><button class="button' . ( $primary ? ' button-primary' : '' ) . '">' . esc_html( $label ) . '</button>' . $after . '</form>';
+		};
 		echo '<div class="cc-card" id="rider-handoff"><h2>Rider-to-rider handoff</h2>';
 		if ( $giv ) {
 			$gr = CC_Fleet_Riders::get( $giv->rider_id );
@@ -330,9 +503,31 @@ class CC_Fleet_Handoff {
 		if ( $rec ) {
 			$rr = CC_Fleet_Riders::get( $rec->rider_id );
 			printf( '<p>Hands the bike straight to <a href="%s"><strong>%s</strong></a> (from %s).</p>', esc_url( admin_url( 'admin.php?page=cc-fleet-loan&id=' . $rec->id ) ), esc_html( $rr->name ?? 'the next rider' ), esc_html( CC_Fleet_Emails::nice_date( $rec->start_date ) ) );
+			$st = self::check_state( $loan );
+			if ( $st ) {
+				$fn    = strtok( CC_Fleet_Riders::get( $loan->rider_id )->name ?? 'The rider', ' ' );
+				$lines = array(
+					'asked'   => 'Extended from ' . CC_Fleet_Emails::nice_date( $loan->ext_from ) . '. Waiting for ' . $fn . ' to say the bike is fine and they’re happy to hand it over. The riders are introduced once they do.',
+					'ok'      => $fn . ' said all good' . ( $loan->hc_note ? ': “' . $loan->hc_note . '”' : '.' ),
+					'flagged' => $fn . ' flagged: “' . $loan->hc_note . '”',
+				);
+				echo '<p' . ( 'flagged' === $st ? ' style="background:#FFB1EC;padding:8px 10px;border-radius:6px"' : '' ) . '>' . esc_html( $lines[ $st ] ?? '' ) . '</p><p>'; // phpcs:ignore
+				if ( 'ok' !== $st ) {
+					echo $form( 'cc_fleet_handoff_go', 'Go ahead: introduce them', 'flagged' === $st ); // phpcs:ignore
+				}
+				if ( $loan->ext_from ) {
+					echo $form( 'cc_fleet_handoff_undo', 'Undo: back on ' . CC_Fleet_Emails::nice_date( $loan->ext_from ) ); // phpcs:ignore
+				}
+				echo '</p>';
+			}
 			echo 'out' === $loan->status ? '<p>' . self::handed_over_button( $loan, false ) . ' <span class="cc-muted">Closes this loan and marks the bike out with ' . esc_html( strtok( $rr->name ?? 'them', ' ' ) ) . '.</span></p>' : '<p class="cc-muted">“Handed over” shows here once this rider has the bike.</p>'; // phpcs:ignore
 		}
-		if ( $nxt && ! $rec && empty( $nxt->handoff_from ) && self::fits( $loan, $nxt ) ) {
+		if ( $ext ) {
+			$er = CC_Fleet_Riders::get( $ext->rider_id );
+			$gr = CC_Fleet_Riders::get( $loan->rider_id );
+			printf( '<p><strong>%s</strong> has this bike next, from %s (%d days after this loan ends).</p>', esc_html( $er->name ?? 'Someone' ), esc_html( CC_Fleet_Emails::nice_date( $ext->start_date ) ), (int) CC_Fleet_Loans::days_between( $loan->end_date, $ext->start_date ) );
+			echo '<p>' . $form( 'cc_fleet_handoff_extend', ( $ext->start_date === $loan->end_date ? 'Hand straight to ' . strtok( $er->name ?? 'them', ' ' ) . ' (ask first)' : 'Extend until ' . CC_Fleet_Emails::nice_date( $ext->start_date ) . ' and hand straight to ' . strtok( $er->name ?? 'them', ' ' ) ), true ) . '</p><p class="cc-muted">' . esc_html( strtok( $gr->name ?? 'The rider', ' ' ) ) . ' gets an email asking if the bike is fine and if they’re happy to hand it over. Anything they flag goes on the bike’s record.</p>'; // phpcs:ignore
+		} elseif ( $nxt && ! $rec && empty( $nxt->handoff_from ) && self::fits( $loan, $nxt ) ) {
 			$nr = CC_Fleet_Riders::get( $nxt->rider_id );
 			printf( '<p><strong>%s</strong> has this bike next, from %s.</p>', esc_html( $nr->name ?? 'Someone' ), esc_html( CC_Fleet_Emails::nice_date( $nxt->start_date ) ) );
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'cc_fleet_handoff_link_' . $loan->id, '_wpnonce', true, false ) . '<input type="hidden" name="action" value="cc_fleet_handoff_link"><input type="hidden" name="id" value="' . (int) $loan->id . '"><button class="button button-primary">Hand straight to ' . esc_html( strtok( $nr->name ?? 'them', ' ' ) ) . '</button> <span class="cc-muted">Both get an intro email.</span></form>';

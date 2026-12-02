@@ -773,6 +773,29 @@ class CC_Fleet_Emails {
 	}
 
 	/** The receiving rider: the handover from the rider before is off; we'll confirm a pick-up. */
+	/**
+	 * Keep the bike until the next rider: is everything fine, happy to hand it over directly?
+	 * Answered in My rides (the button below the message).
+	 */
+	public static function handoff_check( $loan, $rider, $next_rider, $orig_end ) {
+		$nn   = $next_rider ? self::first_name( $next_rider->name ) : 'the next rider';
+		$bike = CC_Fleet_Bikes::public_label( $loan->bike_id );
+		$same = $orig_end === $loan->end_date;
+		return self::send( $rider->email, $same ? 'Can you hand the bike straight to ' . $nn . '?' : 'Keep the bike until ' . self::nice_date( $loan->end_date ) . '?', array(
+			'kicker' => 'Your ride · handoff', 'headline' => ( $same ? 'Hand it straight on, ' : 'Keep it a bit longer, ' ) . self::first_name( $rider->name ) . '?', 'subline' => $bike,
+			'preheader' => $nn . ' has the bike next, from ' . self::nice_date( $loan->end_date ),
+			'blocks' => array(
+				array( 'p', $same
+					? "{$nn} has {$bike} next, from " . self::nice_date( $loan->end_date ) . ". Instead of bringing it back to us, you could hand it straight to them."
+					: "Good news: you can keep {$bike} until " . self::nice_date( $loan->end_date ) . ", instead of bringing it back on " . self::nice_date( $orig_end ) . ". {$nn} has it next, so you'd hand it straight to them." ),
+				array( 'p', "Two quick questions before we set it up:\n\n· Is everything fine on the bike?\n· Are you happy to hand it over directly?\n\nIf anything needs attention, flag it and leave us a message. Answer with the button below." ),
+				array( 'buttons', array( array( 'Answer the two questions', ( class_exists( 'CC_Fleet_Me' ) ? CC_Fleet_Me::url( $rider ) : home_url( '/' ) ) . '#loan-' . (int) $loan->id, true ) ) ),
+				array( 'small', "All our bikes run waxed chains. While the bike is with you, top up with wax-based lube only.\n\nYour private link to My rides. Don’t forward it." ),
+			),
+			'footer' => 'rider', 'my_rides' => 1,
+		), array( 'type' => 'handoff_check', 'loan' => $loan ) );
+	}
+
 	public static function handoff_off( $loan, $rider ) {
 		return self::send( $rider->email, 'Change of plan for your pick-up', array(
 			'kicker' => 'Pick-up', 'headline' => 'Change of plan, ' . self::first_name( $rider->name ) . '.', 'subline' => self::dates( $loan ),
