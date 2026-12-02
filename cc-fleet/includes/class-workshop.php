@@ -67,6 +67,7 @@ class CC_Fleet_Workshop {
 			quote_note text NULL,
 			final_amount decimal(10,2) NOT NULL DEFAULT 0,
 			work_note text NULL,
+			used_stock text NULL,
 			invoice_no varchar(60) NOT NULL DEFAULT '',
 			expense_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			created_at datetime NOT NULL,
@@ -208,15 +209,17 @@ class CC_Fleet_Workshop {
 				}
 				$a   = $money( 'amount' );
 				$inv = sanitize_text_field( (string) ( $in['invoice'] ?? '' ) );
-				if ( $a <= 0 ) {
-					return new WP_Error( 'cc_shop', 'Add the final amount of the invoice.' );
-				}
 				if ( 'received' === $job->status && $a > self::limit() ) {
 					return new WP_Error( 'cc_shop', 'Above R ' . number_format( self::limit(), 0 ) . ': send a quote first, the crew approves it.' );
 				}
 				$note = sanitize_textarea_field( (string) ( $in['note'] ?? '' ) );
-				$exp  = self::expense( $job, $a, $inv, $note, $in['file'] ?? null );
-				self::set( $job->id, array( 'status' => 'fixed', 'final_amount' => $a, 'invoice_no' => $inv, 'work_note' => $note, 'expense_id' => is_wp_error( $exp ) ? 0 : (int) $exp ), 'fixed, invoice R ' . number_format( $a, 2 ) );
+				$used = self::use_stock( $job, (array) ( $in['used'] ?? array() ) );
+				$note = trim( $note . ( $used ? "\nFrom CC stock: " . implode( ', ', $used ) : '' ) );
+				if ( $a <= 0 && ! $used ) {
+					return new WP_Error( 'cc_shop', 'Add the final amount of the invoice.' );
+				}
+				$exp  = $a > 0 ? self::expense( $job, $a, $inv, $note, $in['file'] ?? null ) : 0;
+				self::set( $job->id, array( 'status' => 'fixed', 'final_amount' => $a, 'invoice_no' => $inv, 'work_note' => $note, 'used_stock' => wp_json_encode( $used ), 'expense_id' => is_wp_error( $exp ) ? 0 : (int) $exp ), 'fixed, invoice R ' . number_format( $a, 2 ) . ( $used ? ', CC stock: ' . implode( ', ', $used ) : '' ) );
 				CC_Fleet_Records::save( 'maintenance', array( 'cost' => $a, 'description' => CC_Fleet_Records::get( 'maintenance', $job->maint_id )->description . "\n" . CC_Fleet_Handover::shop_name() . ': ' . $note ), $job->maint_id );
 				CC_Fleet_Emails::wl_crew_note( 'Ready to collect: ' . $bike, 'Ready at ' . CC_Fleet_Handover::shop_name(), array_filter( array( $bike, $note, 'Invoice' . ( $inv ? ' ' . $inv : '' ) . ': R ' . number_format( $a, 2 ) . ( $job->rider_pays ? ' (the rider pays: send them the payment link in the crew app)' : '' ) ) ), CC_Fleet_App::url() . '#today', 'Open the crew app' );
 				return 'Done. The crew is told the bike is ready to collect.' . ( is_wp_error( $exp ) ? ' (The invoice file didn’t attach: ' . $exp->get_error_message() . ' Email it to the crew.)' : '' );
@@ -245,6 +248,34 @@ class CC_Fleet_Workshop {
 				return 'Cancelled.';
 		}
 		return new WP_Error( 'cc_shop', 'That doesn’t apply to this job right now.' );
+	}
+
+	/** CC-owned spares kept at the bike shop. */
+	public static function shop_stock() {
+		return CC_Fleet_Records::query( 'stock', array( 'where' => array( 'location' => 'shop' ), 'orderby' => 'name', 'order' => 'ASC', 'limit' => 200 ) );
+	}
+
+	/** Take the CC spares the shop used off the stock. Returns lines like "2× Brake pads (SRAM)". */
+	private static function use_stock( $job, array $used ) {
+		$out = array();
+		foreach ( self::shop_stock() as $item ) {
+			$n = min( (int) ( $used[ $item->id ] ?? 0 ), max( 0, (int) $item->quantity ) );
+			if ( $n > 0 ) {
+				CC_Fleet_Records::adjust_stock( $item->id, -$n, 'used by ' . CC_Fleet_Handover::shop_name() . ' on ' . CC_Fleet_Bikes::label( $job->bike_id ) . ' (job #' . $job->id . ')' );
+				$out[] = $n . '× ' . $item->name;
+			}
+		}
+		if ( $out ) {
+			$low = array_filter( self::shop_stock(), function ( $i ) {
+				return 'ok' !== CC_Fleet_Records::stock_level( $i );
+			} );
+			if ( $low ) {
+				CC_Fleet_Emails::wl_crew_note( 'Spares running low at ' . CC_Fleet_Handover::shop_name(), 'Top up the spares at the shop', array_map( function ( $i ) {
+					return $i->name . ': ' . (int) $i->quantity . ' left';
+				}, array_values( $low ) ), admin_url( 'admin.php?page=cc-fleet-stock' ), 'Open the stock' );
+			}
+		}
+		return $out;
 	}
 
 	/** The shop's invoice becomes an expense (unpaid), with the file and who pays it back. */
@@ -318,6 +349,7 @@ class CC_Fleet_Workshop {
 			'quoteNote'=> (string) $j->quote_note,
 			'final'    => (float) $j->final_amount,
 			'work'     => (string) $j->work_note,
+			'used'     => $j->used_stock ? (array) json_decode( $j->used_stock, true ) : array(),
 			'invoice'  => (string) $j->invoice_no,
 			'file'     => $e && $e->file && current_user_can( 'manage_cc_fleet' ) ? CC_Fleet_Expenses::file_url( $e ) : '',
 			'since'    => mysql2date( 'j M', $j->created_at ),
@@ -380,13 +412,17 @@ class CC_Fleet_Workshop {
 
 	public static function api_state() {
 		$jobs = array_map( array( __CLASS__, 'row' ), self::open_jobs() );
-		return rest_ensure_response( array( 'today' => CC_Fleet_Settings::today(), 'jobs' => $jobs, 'limit' => self::limit() ) );
+		$stock = array_map( function ( $i ) {
+			return array( 'id' => (int) $i->id, 'name' => $i->name, 'category' => $i->category, 'qty' => (int) $i->quantity, 'level' => CC_Fleet_Records::stock_level( $i ) );
+		}, self::shop_stock() );
+		return rest_ensure_response( array( 'today' => CC_Fleet_Settings::today(), 'jobs' => $jobs, 'limit' => self::limit(), 'stock' => $stock ) );
 	}
 
 	public static function api_action( WP_REST_Request $req ) {
 		$files = $req->get_file_params();
 		$res   = self::act( self::get( (int) $req->get_param( 'id' ) ), sanitize_key( (string) $req->get_param( 'do' ) ), array(
 			'amount' => $req->get_param( 'amount' ), 'note' => $req->get_param( 'note' ), 'invoice' => $req->get_param( 'invoice' ), 'file' => $files['file'] ?? null,
+			'used'   => (array) $req->get_param( 'used' ),
 		) );
 		if ( is_wp_error( $res ) ) {
 			return new WP_REST_Response( array( 'ok' => false, 'msg' => $res->get_error_message() ), 400 );

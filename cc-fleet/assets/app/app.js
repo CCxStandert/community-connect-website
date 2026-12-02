@@ -195,7 +195,7 @@
     var h = '<p class="m">[' + esc(S.shop) + ' · job #' + j.id + ' · ' + esc(j.step) + ']</p><h2>' + esc(j.cc + ' ' + j.model) + '</h2>';
     h += '<dl class="kv"><dt class="m">Problem</dt><dd>' + esc(j.problem) + '</dd>' + (j.wheels ? '<dt class="m">Wheels</dt><dd>' + esc(j.wheels) + '</dd>' : '') + (j.tyres ? '<dt class="m">Tyres</dt><dd>' + esc(j.tyres) + '</dd>' : '') +
       (j.quote ? '<dt class="m">Quote</dt><dd>' + money(j.quote) + ' · ' + esc(j.quoteNote) + '</dd>' : '') + (j.final ? '<dt class="m">Invoice</dt><dd>' + money(j.final) + (j.invoice ? ' · ' + esc(j.invoice) : '') + (j.file ? ' · <a href="' + esc(j.file) + '" target="_blank" rel="noopener">file</a>' : '') + '</dd>' : '') +
-      (j.work ? '<dt class="m">Done</dt><dd>' + esc(j.work) + '</dd>' : '') + '</dl>';
+      (j.work ? '<dt class="m">Done</dt><dd>' + esc(j.work).replace(/\n/g, '<br>') + '</dd>' : '') + '</dl>';
     if (j.photos.length) h += '<div>' + j.photos.map(function (u) { return '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="" style="width:72px;height:72px;object-fit:cover;border:1px solid #141217;border-radius:8px;margin:0 6px 6px 0"></a>'; }).join('') + '</div>';
     var A = [];
     if (j.status === 'quoted') { A.push('<textarea rows="2" data-job-note placeholder="Note to the shop (optional)"></textarea>'); A.push('<button class="b1" data-job-do="approve" data-id="' + j.id + '">Approve ' + money(j.quote) + '</button>'); A.push('<button class="b2" data-job-do="decline" data-id="' + j.id + '">Decline</button>'); }

@@ -51,6 +51,11 @@
         (list.length ? list.map(card).join('') : '<p class="empty">Nothing here.</p>') + '</div>';
     });
     h += '</section>';
+    var st = S.stock || [];
+    if (st.length) {
+      h += '<section class="sec"><p class="m lab">[Community Connect spares at your shop · ' + st.length + ']</p><p class="mute" style="margin:-4px 0 10px;font-size:13px">Ours: use them on our bikes and tick them off when you mark a job fixed. Don’t put them on the invoice. Everything else (bearings, cables, your labour) is yours to invoice.</p><div class="tiles">' +
+        st.map(function (i) { return '<div class="tile' + (i.level !== 'ok' ? ' workshop' : '') + '" style="cursor:default;min-height:84px"><span class="m">' + esc(i.category || 'Spare') + '</span><b>' + esc(i.name) + '</b><span class="st">' + i.qty + ' left' + (i.level === 'low' ? ' · running low' : i.level === 'out' ? ' · out' : '') + '</span></div>'; }).join('') + '</div></section>';
+    }
     var done = S.jobs.filter(function (j) { return j.status === 'collected'; });
     if (done.length) h += '<section class="sec"><p class="m lab">[Collected · last 14 days]</p>' + done.map(card).join('') + '</section>';
     h += '</main><footer class="foot m"><a href="#" data-reload>Refresh</a><a href="' + esc(C.profile) + '">Password &amp; two-step login</a>' + (C.crew ? '<a href="' + esc(C.crewUrl) + '">Crew app</a>' : '') + '<a href="' + esc(C.logout) + '">Log out</a></footer>';
@@ -84,7 +89,8 @@
     }
     if (j.status === 'approved' || j.status === 'received') {
       h += '<form class="acts" data-form="fixed" data-id="' + j.id + '"><p class="m" style="margin:12px 0 0">[' + (j.status === 'received' ? 'Small fix? Done straight away (up to ' + esc(money(C.limit)) + ')' : 'Fixed') + ']</p>' +
-        '<input type="text" name="amount" inputmode="decimal" placeholder="Final invoice amount in rand" required' + (j.quote ? ' value="' + j.quote + '"' : '') + '>' +
+        stockPicker() +
+        '<input type="text" name="amount" inputmode="decimal" placeholder="Your invoice: labour + your own parts (R)"' + (j.quote ? ' value="' + j.quote + '"' : '') + '>' +
         '<input type="text" name="invoice" placeholder="Invoice number">' +
         '<textarea name="note" rows="3" placeholder="What was done" required></textarea>' +
         '<label class="b2" style="cursor:pointer">Add the invoice (PDF or photo)<input type="file" name="file" accept="application/pdf,image/*" hidden></label><p class="m mute" data-file style="margin:0"></p>' +
@@ -93,6 +99,14 @@
     if (j.status === 'quoted') h += '<p class="note">Waiting for the crew to approve the quote. You get an email.</p>';
     if (j.status === 'fixed') h += '<p class="note">Ready. The crew collects it.</p>';
     sheet(h);
+  }
+
+  function stockPicker() {
+    var st = (S.stock || []).filter(function (i) { return i.qty > 0; });
+    if (!st.length) return '';
+    return '<p class="m" style="margin:12px 0 0">[Used from Community Connect stock · not on your invoice]</p>' + st.map(function (i) {
+      return '<label class="q" style="padding:8px 0"><span>' + esc(i.name) + ' <span class="m mute">(' + i.qty + ' left)</span></span><input type="number" name="used[' + i.id + ']" min="0" max="' + i.qty + '" value="0" inputmode="numeric" style="width:72px;margin:0;text-align:center"></label>';
+    }).join('');
   }
 
   function toast(msg, err) {

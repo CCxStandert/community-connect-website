@@ -56,6 +56,13 @@ Install an SMTP plugin (e.g. WP Mail SMTP) and send through a real mailbox
 - Fleet grids refresh their status pills from the API after load, so full-page caching is safe.
   Don't cache `/wp-json/cc/v1/*` (responses already send `no-store`).
 
+## 0.32.0: Our spares at the bike shop
+
+Stock items get "Kept at": our base or the bike shop. The bike shop sees the spares we leave with them
+(brake pads, bar tape, sealant…) in the workshop view, and ticks off what it used when it marks a job
+fixed; those come off our stock and never go on their invoice. Their own parts (bearings, cables…) and
+labour go on the invoice. Running low at the shop → the crew gets an email.
+
 ## 0.31.0: Workshop login for the bike shop, two-step login for crew
 
 - New role **Bike shop** (Users → Add → role "Bike shop", then "Send welcome email" on the Users list).
