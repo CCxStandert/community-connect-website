@@ -1159,3 +1159,6 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 	.cc-sride__tot > div:first-child { padding-left: 0; }
 }
 @media (min-width: 1360px) { .cc-sride { margin-inline: auto; } }
+
+/* 1.19.8: [cc_loops], silent moving pictures in a justified row, never cropped. */
+.cc-proj--story .cc-pbody .wp-block-gallery.cc-loops > figure.cc-loop:not(#x) video { display: block; width: 100%; height: auto; aspect-ratio: var(--r, .8); object-fit: cover; background: #D3C8B4; }

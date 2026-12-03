@@ -793,6 +793,43 @@ add_shortcode( 'cc_story_tape', function ( $atts ) {
 		. ( $a['caption'] ? '<figcaption>' . esc_html( $a['caption'] ) . '</figcaption>' : '' ) . '</div></figure>';
 } );
 
+/* ---------- [cc_loops] src | poster | alt [| w:h] (one clip per line; a line without "|" is the caption) [/cc_loops] ----------
+ * Silent moving pictures laid out like a photo pair: one justified row, every clip whole in its own shape.
+ * They play muted on a loop while on screen and pause off it; with reduced motion they wait for a tap. */
+
+add_shortcode( 'cc_loops', function ( $atts, $content = '' ) {
+	$a     = shortcode_atts( array( 'caption' => '', 'ratio' => '4:5' ), $atts );
+	$lines = preg_split( '~\R~', trim( wp_strip_all_tags( str_ireplace( array( '<br>', '<br/>', '<br />', '</p>' ), "\n", (string) $content ) ) ) );
+	$shape = function ( $s ) {
+		$p = array_map( 'floatval', explode( ':', str_replace( array( 'x', '/' ), ':', (string) $s ) ) );
+		return ( count( $p ) === 2 && $p[0] > 0 && $p[1] > 0 ) ? round( $p[0] / $p[1], 4 ) : 0;
+	};
+	$items = '';
+	$sum   = 0;
+	foreach ( $lines as $line ) {
+		$line = trim( html_entity_decode( $line, ENT_QUOTES ) );
+		if ( '' === $line ) {
+			continue;
+		}
+		if ( false === strpos( $line, '|' ) && ! preg_match( '~^https?://~', $line ) ) {
+			$a['caption'] = trim( $a['caption'] . ' ' . $line );
+			continue;
+		}
+		$f = array_map( 'trim', explode( '|', $line ) );
+		$r      = $shape( $f[3] ?? '' ) ?: ( $shape( $a['ratio'] ) ?: 0.8 );
+		$sum   += $r;
+		$items .= '<figure class="wp-block-image cc-loop" style="--r:' . $r . '"><video src="' . esc_url( $f[0] ) . '"'
+			. ( ! empty( $f[1] ) ? ' poster="' . esc_url( $f[1] ) . '"' : '' )
+			. ' muted loop playsinline preload="none" disablepictureinpicture'
+			. ( ! empty( $f[2] ) ? ' aria-label="' . esc_attr( $f[2] ) . '"' : ' aria-hidden="true"' ) . '></video></figure>';
+	}
+	if ( ! $items ) {
+		return '';
+	}
+	return '<figure class="wp-block-gallery has-nested-images is-layout-flex cc-just cc-loops" style="--R:' . round( $sum, 3 ) . '">' . $items
+		. ( $a['caption'] ? '<figcaption class="blocks-gallery-caption wp-element-caption">' . esc_html( $a['caption'] ) . '</figcaption>' : '' ) . '</figure>';
+} );
+
 /* ---------- Photo pairs: justified rows ---------- */
 
 // In a story, a gallery row keeps every photo whole: same height, widths in proportion to each photo's
@@ -862,8 +899,11 @@ tapes.forEach(function(t){var v=t.querySelector('video'),b=t.querySelector('.cc-
   b.addEventListener('click',function(){var on=v.muted;tapes.forEach(function(o){if(o!==t)setSound(o,false);});setSound(t,on);var p=v.play();if(p&&p.catch)p.catch(function(){});});
   if(calm){v.controls=true;}
 });
+var loops=[].slice.call(document.querySelectorAll('.cc-loop video'));
+if(calm){loops.forEach(function(v){v.controls=true;v.preload='metadata';});}
 if('IntersectionObserver' in window&&!calm){var io=new IntersectionObserver(function(es){es.forEach(function(e){var v=e.target;if(e.isIntersecting){v.preload='auto';var p=v.play();if(p&&p.catch)p.catch(function(){});}else{v.pause();}});},{threshold:.35});
-  tapes.forEach(function(t){io.observe(t.querySelector('video'));});}
+  tapes.forEach(function(t){io.observe(t.querySelector('video'));});loops.forEach(function(v){io.observe(v);});}
+else if(!calm){loops.forEach(function(v){v.autoplay=true;v.preload='auto';});}
 /* Route map: light up a day. */
 var rm=document.querySelector('.cc-sroute');
 if(rm){var sel=rm.querySelector('.cc-sroute__sel'),all=sel.dataset.all;
