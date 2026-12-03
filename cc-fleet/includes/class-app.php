@@ -55,6 +55,18 @@ class CC_Fleet_App {
 			wp_die( 'Not allowed.', 403 );
 		}
 		check_admin_referer( 'cc_fleet_app_toggle' );
+		// Admins can switch it for someone else on the crew (?user=ID); everyone else only for themselves.
+		$other = absint( $_GET['user'] ?? 0 );
+		if ( $other && $other !== get_current_user_id() ) {
+			if ( ! current_user_can( 'manage_options' ) || ! user_can( $other, 'manage_cc_fleet' ) ) {
+				wp_die( 'Not allowed.', 403 );
+			}
+			$users = self::users();
+			$users = in_array( $other, $users, true ) ? array_values( array_diff( $users, array( $other ) ) ) : array_merge( $users, array( $other ) );
+			update_option( self::OPTION, array_values( array_unique( $users ) ), false );
+			wp_safe_redirect( wp_get_referer() ?: admin_url( 'admin.php?page=cc-fleet' ) );
+			exit;
+		}
 		$me    = get_current_user_id();
 		$users = self::users();
 		$on    = in_array( $me, $users, true );
@@ -79,6 +91,24 @@ class CC_Fleet_App {
 			esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=cc_fleet_app_toggle' ), 'cc_fleet_app_toggle' ) ),
 			$on ? 'Switch off for me' : 'Switch on for me'
 		);
+		if ( current_user_can( 'manage_options' ) ) {
+			// The rest of the crew: who has the app, and a switch for each.
+			$crew = get_users( array( 'capability' => 'manage_cc_fleet', 'exclude' => array( get_current_user_id() ), 'orderby' => 'display_name' ) );
+			if ( $crew ) {
+				echo '<div class="cc-card" style="margin-top:-8px"><h2 style="font-size:14px">Crew app for the others</h2><table class="widefat striped" style="max-width:520px"><tbody>';
+				foreach ( $crew as $u ) {
+					$has = in_array( (int) $u->ID, self::users(), true );
+					printf(
+						'<tr><td>%s</td><td>%s</td><td style="text-align:right"><a class="button button-small" href="%s">%s</a></td></tr>',
+						esc_html( $u->display_name ),
+						$has ? ( self::allowed( $u->ID ) ? 'On' : 'On, but needs the two-step login first' ) : '<span class="cc-muted">Off</span>',
+						esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=cc_fleet_app_toggle&user=' . (int) $u->ID ), 'cc_fleet_app_toggle' ) ),
+						$has ? 'Switch off' : 'Switch on'
+					);
+				}
+				echo '</tbody></table><p class="cc-muted">They open it at <code>' . esc_html( self::url() ) . '</code> on their phone and add it to the home screen.</p></div>';
+			}
+		}
 	}
 
 	/* ---------------- The page ---------------- */
