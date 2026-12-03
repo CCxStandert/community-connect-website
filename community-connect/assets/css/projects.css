@@ -945,7 +945,6 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 	.cc-rmap__key svg { grid-row: auto; width: 28px; }
 	.cc-rmap__key b { font-size: 17px; }
 }
-}
 
 /* Story cover with the event's own logo (e.g. Road to Desolation): full-bleed photo, logo in white across the bottom. */
 .cc-phero__stage { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-height: min(calc(100svh - 64px), 900px); background: #141217; color: #fff; overflow: hidden; }
@@ -1162,3 +1161,8 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 
 /* 1.19.8: [cc_loops], silent moving pictures in a justified row, never cropped. */
 .cc-proj--story .cc-pbody .wp-block-gallery.cc-loops > figure.cc-loop:not(#x) video { display: block; width: 100%; height: auto; aspect-ratio: var(--r, .8); object-fit: cover; background: #D3C8B4; }
+
+/* 1.19.9: a section label sits on the heading's own line and edge, one hairline above both. */
+.cc-proj--story:not(.cc-proj--build) .cc-pbody > .cc-kicker { max-width: 1200px; }
+.cc-proj--story:not(.cc-proj--build) .cc-pbody > .cc-kicker + h2 { margin-top: 10px; padding-top: 0; border-top: 0; }
+@media (min-width: 980px) { .cc-proj--story:not(.cc-proj--build) .cc-pbody > .cc-kicker { padding-inline: 40px; } }
