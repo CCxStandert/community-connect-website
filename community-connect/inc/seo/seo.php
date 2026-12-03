@@ -328,7 +328,7 @@ function cc_seo_story_schema( $id, $org ) {
 	$graph = array( $article );
 	$film  = (string) get_post_meta( $id, '_cc_p_film', true );
 	$v     = $film && function_exists( 'cc_project_video' ) ? cc_project_video( $film ) : null;
-	if ( $v && ! empty( $v['watch'] ) ) {
+	if ( $v && ( ! empty( $v['watch'] ) || ! empty( $v['host'] ) ) ) {
 		$fdate = (string) get_post_meta( $id, '_cc_p_film_date', true );
 		$name  = (string) get_post_meta( $id, '_cc_p_film_title', true );
 		$video = array(

@@ -178,12 +178,23 @@ function cc_project_video( $url ) {
 	}
 	// Bunny Stream: iframe.mediadelivery.net/embed/<library>/<video> or /play/<library>/<video>.
 	if ( preg_match( '~(?:iframe|player)\.mediadelivery\.net/(?:embed|play)/(\d+)/([\w-]+)~', $url, $m ) ) {
-		return array( 'type' => 'iframe', 'embed' => 'https://iframe.mediadelivery.net/embed/' . $m[1] . '/' . $m[2] . '?autoplay=true&preload=true', 'thumb' => '', 'watch' => '' );
+		$cdn = cc_bunny_cdn_hosts();
+		return array( 'type' => 'iframe', 'embed' => 'https://iframe.mediadelivery.net/embed/' . $m[1] . '/' . $m[2] . '?autoplay=true&preload=true', 'thumb' => isset( $cdn[ $m[1] ] ) ? 'https://' . $cdn[ $m[1] ] . '/' . $m[2] . '/thumbnail.jpg' : '', 'watch' => '', 'host' => 'bunny' );
 	}
 	if ( preg_match( '~\.(mp4|webm|mov)(\?|$)~i', $url ) ) {
 		return array( 'type' => 'file', 'embed' => $url, 'thumb' => '', 'watch' => '' );
 	}
 	return array( 'type' => 'iframe', 'embed' => $url, 'thumb' => '', 'watch' => '' );
+}
+
+/**
+ * Bunny Stream libraries and their CDN hostname (Stream → library → API: "CDN Hostname").
+ * Used for the film's preview image. Add a line when a new library is made.
+ */
+function cc_bunny_cdn_hosts() {
+	return apply_filters( 'cc_bunny_cdn_hosts', array(
+		'812095' => 'vz-49429c87-605.b-cdn.net',
+	) );
 }
 
 /** A film that loads only when played. */
