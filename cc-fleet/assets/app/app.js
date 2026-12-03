@@ -274,9 +274,25 @@
     h += x.reqs.length ? x.reqs.map(function (l) {
       return '<button type="button" class="ln" data-loan="' + l.id + '"><b>' + esc(l.riderFull || l.rider) + '</b>' + flagsBadge(l) + ' · ' + esc(bname(l.bike)) + (l.size && !l.bike ? ' · size ' + esc(l.size) : '') +
         '<span class="sub">' + esc(span(l)) + (l.race ? ' · race' : '') + (l.clash.length ? ' · <b>clashes with ' + esc(l.clash.join(', ')) + '</b>' : ' · free') + '</span>' +
+        (l.queue && l.queue.length ? '<span class="qtag">' + esc(qOf(l)) + '</span>' : '') +
         (l.plan ? '<span class="sub mute">“' + esc(l.plan) + '”</span>' : '') + '</button>';
     }).join('') : '<p class="empty">No requests waiting.</p>';
     return h + '</section>';
+  }
+
+  /* Same bike, same dates: who asked when, and who goes first (locals first, then first come). */
+  function nth(n) { var s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+  function qMe(l) { return (l.queue || []).filter(function (q) { return q.id === l.id; })[0]; }
+  function qOf(l) { var m = qMe(l); return m ? nth(m.arrived) + ' of ' + l.queue.length + ' for these dates · ' + (m.pos === 1 ? 'goes first' : 'in line ' + nth(m.pos)) + ' · ' + m.from : ''; }
+  function qBox(l) {
+    if (!l.queue || !l.queue.length) return '';
+    var m = qMe(l), first = l.queue[0];
+    if (!m) return '';
+    var h = '<div class="qbox"><p class="m">[' + esc(nth(m.arrived)) + ' request for these dates]</p><b>' + l.queue.length + ' riders want ' + esc(bname(l.bike)) + '. Locals first, then first come.</b><ol>';
+    l.queue.forEach(function (q) { h += '<li' + (q.id === l.id ? ' class="me"' : '') + '><b>' + esc(q.rider) + '</b> · ' + esc(q.from) + '<span>' + esc(nth(q.arrived)) + ' to ask · ' + esc(q.asked) + (q.id === l.id ? ' · this one' : '') + '</span></li>'; });
+    h += '</ol>';
+    if (m.pos > 1) h += '<p>' + esc(first.rider) + ' goes first' + (first.arrived > 1 ? ' (local, though they asked later)' : '') + '. Sort that one out before approving this.</p>';
+    return h + '</div>';
   }
 
   /* ---------- Handoffs ---------- */
@@ -325,7 +341,10 @@
     var label = { requested: 'Request', approved: 'Booked', out: 'Out', returned: 'Back' }[l.status] || l.status;
     var h = '<p class="m">[' + esc(label) + (l.overdue ? ' · overdue' : '') + ' · loan #' + l.id + ']</p><h2>' + esc(bname(l.bike)) + '</h2><p style="margin:0">' + esc(l.riderFull || l.rider) + flagsBadge(l) + ' · ' + esc(span(l)) + '</p>';
     (S.cases || []).filter(function (c) { return c.loan === l.id || (c.next && c.next.id === l.id); }).forEach(function (c) { h += caseLine(c); });
+    h += qBox(l);
     h += '<dl class="kv">';
+    if (l.status === 'requested' && l.from) h += '<dt class="m">From</dt><dd>' + esc(l.from) + '</dd>';
+    if (l.status === 'requested' && l.asked) h += '<dt class="m">Asked</dt><dd>' + esc(l.asked) + '</dd>';
     if (l.status !== 'requested') h += '<dt class="m">Pick-up</dt><dd>' + esc(p.mode === 'rider' && p.from ? 'From ' + p.from + ' (rider to rider)' : (p.place || S.base || '—')) + (p.time ? ' · ' + esc(p.time) : '') + '</dd>';
     if (l.next) h += '<dt class="m">Next</dt><dd>' + esc(l.next.rider) + ' from ' + esc(nice(l.next.start)) + '</dd>';
     if (l.pedals) h += '<dt class="m">Pedals</dt><dd>' + esc(l.pedals) + '</dd>';

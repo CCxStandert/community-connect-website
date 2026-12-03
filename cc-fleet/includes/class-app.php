@@ -247,6 +247,12 @@ class CC_Fleet_App {
 				$clash[] = ( $cr ? self::first( $cr->name ) : ( 'assigned' === ( $c->status ?? '' ) ? 'Long-term rider' : 'Another booking' ) ) . ( '9999-12-31' === ( $c->end_date ?? '' ) ? ' from ' . wp_date( 'j M', strtotime( $c->start_date . ' 12:00' ) ) : ' ' . wp_date( 'j M', strtotime( $c->start_date . ' 12:00' ) ) . '–' . wp_date( 'j M', strtotime( $c->end_date . ' 12:00' ) ) );
 			}
 		}
+		$queue = array();
+		if ( class_exists( 'CC_Fleet_Queue' ) && 'requested' === $l->status ) {
+			foreach ( CC_Fleet_Queue::for_loan( $l ) as $it ) {
+				$queue[] = array( 'id' => (int) $it['loan']->id, 'rider' => $it['rider'] ? $it['rider']->name : '?', 'from' => CC_Fleet_Queue::label( $it['rider'] ), 'local' => $it['local'], 'arrived' => $it['arrived'], 'pos' => $it['pos'], 'asked' => CC_Fleet_Queue::asked( $it['asked'] ) );
+			}
+		}
 		$ext   = CC_Fleet_Handoff::extend_target( $l );
 		$er    = $ext ? self::rider( $ext->rider_id ) : null;
 		$check = class_exists( 'CC_Fleet_Returns' ) && 'returned' === $l->status ? CC_Fleet_Returns::for_loan( $l->id ) : null;
@@ -277,6 +283,9 @@ class CC_Fleet_App {
 			'handoff'   => array( 'place' => (string) $l->handoff_place, 'time' => (string) $l->handoff_time ),
 			'pressure'  => class_exists( 'CC_Fleet_Pressure' ) && $l->bike_id ? CC_Fleet_Pressure::line_for_loan( $l ) : '',
 			'clash'     => $clash,
+			'queue'     => $queue,
+			'asked'     => class_exists( 'CC_Fleet_Queue' ) ? CC_Fleet_Queue::asked( $l->created_at ) : '',
+			'from'      => class_exists( 'CC_Fleet_Queue' ) && $r ? CC_Fleet_Queue::label( $r ) : '',
 			'checked'   => (bool) $check,
 			'extend'    => $ext ? array( 'id' => (int) $ext->id, 'rider' => $er ? self::first( $er->name ) : '—', 'start' => $ext->start_date, 'gap' => CC_Fleet_Loans::days_between( $l->end_date, $ext->start_date ) ) : null,
 			'hc'        => array( 'state' => (string) ( $l->hc_state ?? '' ), 'note' => (string) ( $l->hc_note ?? '' ), 'from' => (string) ( $l->ext_from ?? '' ) ),

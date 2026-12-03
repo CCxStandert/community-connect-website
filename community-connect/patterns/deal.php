@@ -58,7 +58,7 @@
 <!-- /wp:details --><!-- wp:details {"anchor":"ag-before-you-ride"} -->
 <details class="wp-block-details" id="ag-before-you-ride"><summary>Before you ride</summary><!-- wp:list -->
 <ul class="wp-block-list"><!-- wp:list-item -->
-<li><strong>First request a bike on our website.</strong> We’ll double check the availability and confirm via email, usually within a few days. You can select dates quite far in advance, currently until 31 December 2027.</li>
+<li><strong>First request a bike on our website.</strong> We’ll double check the availability and confirm via email, usually within a few days. You can select dates quite far in advance, currently until 31 December 2027. If two people ask for the same bike and dates, riders who live in South Africa come first, then it’s first come, first served.</li>
 <!-- /wp:list-item --><!-- wp:list-item -->
 <li><strong>The loan period is usually up to 7 days.</strong> This keeps the fleet rotating so more people get to ride the bikes. Need a bike for longer, for a multi-day race, a bikepacking trip or a project? Tell us why, we’re happy to make exceptions when there’s a good reason.</li>
 <!-- /wp:list-item --><!-- wp:list-item -->

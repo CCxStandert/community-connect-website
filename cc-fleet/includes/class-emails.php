@@ -229,13 +229,19 @@ class CC_Fleet_Emails {
 			$free  = $loan->bike_id ? array() : array_map( array( 'CC_Fleet_Bikes', 'label' ), CC_Fleet_Loans::available_bikes( $loan->start_date, $loan->end_date, $loan->requested_size ) );
 			$clash = $loan->bike_id ? CC_Fleet_Loans::conflicts( $loan->bike_id, $loan->start_date, $loan->end_date, $loan->id, true ) : array();
 			$past  = $rider ? max( 0, CC_Fleet_Loans::count( array( 'rider_id' => $rider->id ) ) - 1 ) : 0;
-			self::send( $admin, 'New bike request: ' . ( $loan->bike_id ? CC_Fleet_Bikes::get( $loan->bike_id, 'cc_id' ) : 'size ' . $loan->requested_size ) . ( $waiting ? ' (booked: on the waiting list)' : '' ), self::msg_crew_request( array(
+			$q     = class_exists( 'CC_Fleet_Queue' ) && ! $waiting ? CC_Fleet_Queue::for_loan( $loan ) : array();
+			$mine  = $q ? CC_Fleet_Queue::mine( $q, $loan->id ) : null;
+			$nth   = $mine ? CC_Fleet_Queue::nth( $mine['arrived'] ) : '';
+			$code  = $loan->bike_id ? CC_Fleet_Bikes::get( $loan->bike_id, 'cc_id' ) : 'size ' . $loan->requested_size;
+			self::send( $admin, ( $q ? '⚠ ' . $nth . ' request for ' . $code . ', same dates' : 'New bike request: ' . $code ) . ( $waiting ? ' (booked: on the waiting list)' : '' ), self::msg_crew_request( array(
 				'name' => $rider->name ?? 'Unknown', 'height' => $rider->height_cm ?? '', 'email' => $rider->email ?? '', 'phone' => CC_Fleet_Phone::pretty( $rider->phone ?? '' ), 'instagram' => $rider->instagram ?? '',
 				'wa' => CC_Fleet_Phone::wa_link( $rider->phone ?? '', 'Hi ' . self::first_name( $rider->name ?? '' ) . ', it’s Community Connect about your bike request.' ), 'wa_status' => $rider->whatsapp ?? '',
 				'bike' => self::crew_bike( $loan ), 'any' => ! $loan->bike_id, 'size' => $loan->requested_size, 'dates' => self::dates( $loan ), 'plan' => $loan->plan,
 				'history' => $past ? sprintf( _n( '%d loan before', '%d loans before', $past ), $past ) . ( ! empty( $rider->notes ) ? ' · has notes' : '' ) : 'First request',
 				'free' => $free, 'clashes' => count( $clash ), 'link' => admin_url( 'admin.php?page=cc-fleet-loan&id=' . $loan->id ),
 				'race' => ! empty( $loan->race ), 'event' => self::event_name( $loan ), 'waiting' => $waiting,
+				'asked' => class_exists( 'CC_Fleet_Queue' ) ? CC_Fleet_Queue::asked( $loan->created_at ) : '', 'from' => class_exists( 'CC_Fleet_Queue' ) ? CC_Fleet_Queue::label( $rider ) : '',
+				'queue' => $q ? CC_Fleet_Queue::lines( $q, $loan->id ) : array(), 'nth' => $nth, 'why' => $q ? CC_Fleet_Queue::why( $q ) : '', 'ahead' => $mine && $mine['pos'] > 1,
 				'alts' => $waiting && $loan->bike_id ? array_map( array( 'CC_Fleet_Bikes', 'label' ), CC_Fleet_Loans::available_bikes( $loan->start_date, $loan->end_date, CC_Fleet_Bikes::get( $loan->bike_id, 'size' ) ) ) : array(),
 			) ), array( 'type' => 'admin_new_request', 'loan' => $loan ) );
 		}
@@ -943,7 +949,7 @@ class CC_Fleet_Emails {
 			$blocks[] = array( 'p', 'Or keep ' . $f['cc'] . ' and shift your dates: it’s free from ' . $f['later'] . '.' );
 			$blocks[] = array( 'buttons', array( array( 'Request ' . $f['cc'] . ' from ' . $f['later'], $f['later_url'], true ) ) );
 		}
-		$blocks[] = array( 'small', 'Requests for the same bike and dates are first come, first served. Reply if you’d like us to keep you in mind.' );
+		$blocks[] = array( 'small', 'When two people ask for the same bike and dates, riders who live in South Africa come first, then it’s first come, first served. Reply if you’d like us to keep you in mind.' );
 		return array(
 			'kicker' => 'Bike request · update', 'headline' => 'Not this time.', 'subline' => $f['free'] || $f['later'] ? 'But maybe one of these.' : 'But let’s find something.',
 			'preheader' => 'About ' . $f['bike'] . ', ' . $f['dates'], 'blocks' => $blocks,
@@ -958,22 +964,37 @@ class CC_Fleet_Emails {
 		if ( $f['instagram'] ) {
 			$rows[] = array( 'Instagram', '@' . ltrim( $f['instagram'], '@' ) );
 		}
+		if ( ! empty( $f['from'] ) ) {
+			$rows[] = array( 'From', $f['from'] );
+		}
 		$rows   = array_merge( $rows, array( array( 'Bike', $f['bike'] ), array( 'Dates', $f['dates'] ), array( 'Plan', $f['plan'] ?: '—' ) ), ! empty( $f['pedals'] ) ? array( array( 'Pedals', $f['pedals'] ) ) : array(), array( array( 'History', $f['history'] ) ) );
+		if ( ! empty( $f['asked'] ) ) {
+			$rows[] = array( 'Asked', $f['asked'] );
+		}
 		if ( ! empty( $f['race'] ) ) {
 			$rows[] = array( 'Event', ( $f['event'] ?: 'A race we don’t list' ) . ' · racing terms accepted' );
 		}
-		$blocks = array( array( 'details', 'Request', $rows ) );
+		$blocks = array();
+		if ( ! empty( $f['queue'] ) ) {
+			// A rival request for the same bike and dates: say so first, loudly, with who goes first and why.
+			$blocks[] = array( 'callout', array_merge(
+				array( '⚠ ' . ucfirst( $f['nth'] ) . ' request for ' . $f['bike'] . ' on these dates.', 'Suggested order, locals first, then first come:' ),
+				$f['queue'],
+				array( $f['why'] . ( ! empty( $f['ahead'] ) ? ' Sort that one out before you approve this.' : '' ) )
+			), 'pink', 'loud' );
+		}
+		$blocks[] = array( 'details', 'Request', $rows );
 		if ( ! empty( $f['waiting'] ) ) {
 			$blocks[] = array( 'callout', array( $f['bike'] . ' is booked on these dates, so they’re on its waiting list and we told them so.', ! empty( $f['alts'] ) ? 'Free in the same size: ' . implode( ' and ', $f['alts'] ) . '. Move them to one of those and approve, or leave them waiting and the list offers the bike if it frees up.' : 'Nothing else in that size is free. Leave them waiting (the list offers the bike if it frees up), or move the dates with them.' ), 'pink' );
 		} elseif ( $f['any'] ) {
 			$blocks[] = array( 'callout', array( $f['free'] ? 'Free in size ' . $f['size'] . ': ' . implode( ' and ', $f['free'] ) . '. Pick one when you approve.' : 'Nothing in size ' . $f['size'] . ' is free for these dates.' ), 'cream' );
-		} elseif ( $f['clashes'] ) {
+		} elseif ( $f['clashes'] && empty( $f['queue'] ) ) {
 			$blocks[] = array( 'callout', array( 'Overlaps ' . $f['clashes'] . ' other request or loan on this bike. Check before you approve.' ), 'pink' );
 		}
 		$blocks[] = array( 'buttons', array_values( array_filter( array( array( 'Review in Fleet Manager', $f['link'], true ), ! empty( $f['wa'] ) ? array( 'Chat on WhatsApp', $f['wa'], false ) : null ) ) ) );
 		$blocks[] = array( 'small', ( 'yes' === ( $f['wa_status'] ?? '' ) ? 'WhatsApp: confirmed earlier. ' : 'WhatsApp: not confirmed yet. If “Chat on WhatsApp” says the number isn’t on WhatsApp, ask them by email. ' ) . 'You get this because you’re on the crew list in Fleet Manager → Settings.' );
 		return array(
-			'kicker' => 'Crew · new request', 'headline' => 'New request: ' . ( $f['any'] ? 'size ' . $f['size'] : $f['bike'] ) . '.', 'subline' => self::first_name( $f['name'] ) . ', ' . $f['dates'] . '.',
+			'kicker' => ! empty( $f['queue'] ) ? 'Crew · ' . $f['nth'] . ' request, same dates' : 'Crew · new request', 'headline' => ( ! empty( $f['queue'] ) ? ucfirst( $f['nth'] ) . ' request: ' : 'New request: ' ) . ( $f['any'] ? 'size ' . $f['size'] : $f['bike'] ) . '.', 'subline' => self::first_name( $f['name'] ) . ', ' . $f['dates'] . '.',
 			'preheader' => $f['name'] . ' · ' . $f['bike'], 'blocks' => $blocks, 'footer' => 'crew',
 		);
 	}
@@ -1084,6 +1105,10 @@ class CC_Fleet_Emails {
 				$html = array();
 				foreach ( (array) $b[1] as $part ) {
 					$html[] = is_array( $part ) ? self::e( $part[0] ) . '<a href="' . esc_url( $part[2] ) . '" style="color:' . $ink . ';font-weight:700">' . self::e( $part[1] ) . '</a>.' : self::e( $part );
+				}
+				if ( 'loud' === ( $b[3] ?? '' ) ) { // A warning that must not be missed: thick frame, bold first line, one line per item.
+					$first = array_shift( $html );
+					return '<tr><td ' . sprintf( $pad, 24 ) . '><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td style="background:' . $bg . ';border:3px solid ' . $ink . ';padding:16px 18px;font:400 14px/1.45 ' . $sans . ';color:' . $ink . '"><p style="margin:0 0 10px;font:700 17px/1.3 ' . $sans . '">' . $first . '</p>' . implode( '', array_map( function ( $h ) use ( $sans ) { return '<p style="margin:0 0 8px;font:400 14px/1.45 ' . $sans . '">' . $h . '</p>'; }, $html ) ) . '</td></tr></table></td></tr>';
 				}
 				return '<tr><td ' . sprintf( $pad, 24 ) . '><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td style="background:' . $bg . ';padding:14px 16px;font:400 14px/1.45 ' . $sans . ';color:' . $ink . '">' . implode( '<br>', $html ) . '</td></tr></table></td></tr>';
 			case 'buttons':

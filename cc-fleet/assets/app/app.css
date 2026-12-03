@@ -119,3 +119,13 @@ textarea,select,input[type=text]{width:100%;margin-top:10px;padding:10px 12px;bo
 .toast.err a{color:var(--ink)}
 
 .foot{padding:28px 16px 48px;display:flex;flex-wrap:wrap;gap:8px 18px;border-top:var(--line);font-size:13px}
+/* Rival requests for the same bike and dates */
+.qtag{display:inline-block;margin-top:6px;padding:3px 8px;background:var(--pink);font:500 11px/1.3 'IBM Plex Mono',monospace;letter-spacing:.04em;text-transform:uppercase}
+.qbox{margin:14px 0;padding:14px;background:var(--pink);border:2px solid var(--ink)}
+.qbox .m{margin:0 0 6px}
+.qbox>b{display:block;font-size:17px;line-height:1.25}
+.qbox ol{margin:10px 0 0;padding-left:22px}
+.qbox li{margin:6px 0}
+.qbox li span{display:block;font-size:13px;color:var(--ink);opacity:.75}
+.qbox li.me{font-weight:600}
+.qbox>p:last-child{margin:10px 0 0;font-weight:600}

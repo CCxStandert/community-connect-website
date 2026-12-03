@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       CC Fleet
  * Description:       Community Connect fleet backend: bikes, riders, loans, availability calendar, request form, workshop log, stock, events calendar, notes, emails and calendar feeds.
- * Version:           0.33.2
+ * Version:           0.34.0
  * Requires at least: 6.4
  * Requires PHP:      8.0
  * Author:            Community Connect NPC
@@ -12,7 +12,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CC_FLEET_VERSION', '0.33.2' );
+define( 'CC_FLEET_VERSION', '0.34.0' );
 define( 'CC_FLEET_DB_VERSION', '26' );
 define( 'CC_FLEET_FILE', __FILE__ );
 define( 'CC_FLEET_DIR', plugin_dir_path( __FILE__ ) );
@@ -27,6 +27,7 @@ require_once CC_FLEET_DIR . 'includes/class-loans.php';
 require_once CC_FLEET_DIR . 'includes/class-emails.php';
 require_once CC_FLEET_DIR . 'includes/class-outbox.php';
 require_once CC_FLEET_DIR . 'includes/class-waitlist.php';
+require_once CC_FLEET_DIR . 'includes/class-queue.php';
 require_once CC_FLEET_DIR . 'includes/class-landing.php';
 require_once CC_FLEET_DIR . 'includes/class-import.php';
 require_once CC_FLEET_DIR . 'includes/class-records.php';
