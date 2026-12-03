@@ -23,11 +23,11 @@
 <ul class="wp-block-list"><!-- wp:list-item -->
 <li><strong>Regular servicing</strong> with our friends at Woodstock Cycleworks.</li>
 <!-- /wp:list-item --><!-- wp:list-item -->
-<li><strong>Normal wear</strong>: chains, tyres and brake pads that wear out from riding, a cable that stretches. That's what bikes do.</li>
+<li><strong>Normal wear and tear</strong> on chains, tyres, cables, brake pads, bar tape, etc. Any part that slowly wears out over time.</li>
 <!-- /wp:list-item --><!-- wp:list-item -->
-<li><strong>A puncture</strong> on a long day out.</li>
+<li><strong>A puncture</strong> you picked up that may compromise the tyre.</li>
 <!-- /wp:list-item --><!-- wp:list-item -->
-<li><strong>Finding you a bike</strong> as often as we can.</li>
+<li><strong>Getting you on a bike</strong> as often as possible.</li>
 <!-- /wp:list-item --></ul>
 <!-- /wp:list --></details>
 <!-- /wp:details -->
@@ -35,39 +35,36 @@
 <!-- wp:details {"anchor":"ag-you-cover"} -->
 <details class="wp-block-details" id="ag-you-cover"><summary>What you cover</summary><!-- wp:list -->
 <ul class="wp-block-list"><!-- wp:list-item -->
-<li><strong>A wash &amp; re-wax, or a service</strong> if the bike comes back dirty, with a dry or oiled chain, or neglected. The next person deserves a bike that's ready to go. A bike handed back or passed on not clean or not waxed also goes on your record (a lower rating and a flag), which counts when you ask for a bike again.</li>
+<li><strong>A wash &amp; re-wax, or a service</strong> if the bike comes back dirty, dry-chained or neglected. The next person deserves a bike that’s ready to go. It also means a lower rating and a flag on your record, which counts when you ask for a bike again.</li>
 <!-- /wp:list-item --><!-- wp:list-item -->
-<li><strong>Repairs from reckless riding</strong>, crashing while messing around, or using the bike for something it isn't made for.</li>
+<li><strong>Repairs from reckless riding,</strong> crashing while messing around, or using the bike for something it isn’t made for.</li>
 <!-- /wp:list-item --><!-- wp:list-item -->
-<li><strong>Damage while racing</strong>, crashes included. You agree to this when you use a bike for a race.</li>
-<!-- /wp:list-item --><!-- wp:list-item -->
-<li><strong>Telling us early</strong>, and flagging damage at the handover.</li>
+<li><strong>Damage while racing,</strong> crashes included. You agree to this when you use a bike for a race.</li>
 <!-- /wp:list-item --><!-- wp:list-item -->
 <li><strong>A fault you chose to fix yourself</strong> and then passed on anyway: if the next rider finds the same fault, the Woodstock Cycleworks bill is yours.</li>
+<!-- /wp:list-item --><!-- wp:list-item -->
+<li><strong>Flagging any damage</strong> when you collect the bike. Letting us know early if anything seems wrong. Whatever needs fixing gets done at Woodstock Cycleworks, we share the invoice with you. No markup, no drama. You can pay online by card or Instant EFT, with the link we send you.</li>
 <!-- /wp:list-item --></ul>
-<!-- /wp:list -->
-
-<!-- wp:paragraph -->
-<p>Whatever needs fixing, we get it done at Woodstock Cycleworks and share the invoice with you. No markup, no drama. You can pay online by card or Instant EFT, with the link we send you.</p>
-<!-- /wp:paragraph --></details>
+<!-- /wp:list --></details>
 <!-- /wp:details -->
 
 <!-- wp:details {"anchor":"ag-why-we-do-this"} -->
-<details class="wp-block-details" id="ag-why-we-do-this"><summary>Why we do this</summary><!-- wp:paragraph -->
-<p>Community Connect is a non-profit bike collective in Cape Town. Together with Standert we keep a small fleet of premium gravel and road bikes that <strong>anyone can borrow</strong>. You don't have to be fast, famous or part of the crew. We do our best to keep the bikes available as often as we can, so more people get to ride.</p>
-<!-- /wp:paragraph --><!-- wp:paragraph -->
-<p>The whole idea is simple: <strong>share the joy of riding a really good bike, and meet people who love it as much as you do.</strong> If you end up riding with the person who handed you the bike, even better.</p>
+<details class="wp-block-details" id="ag-why-we-do-this"><summary>Why Community Connect?</summary><!-- wp:paragraph -->
+<p>Community Connect is a non-profit bicycle collective based in Cape Town. In association with Standert we keep a small fleet of premium gravel and road bikes <strong>for anyone to borrow.</strong> You don’t have to be fast or famous or know the right people. The idea is simple: <strong>share the joy of riding great bikes and meet great people while doing it.</strong></p>
+<!-- /wp:paragraph -->
+<!-- wp:paragraph -->
+<p>We try our best to always have bikes available: more bums on seats means more people riding and a growing community.</p>
 <!-- /wp:paragraph --></details>
 <!-- /wp:details --><!-- wp:details {"anchor":"ag-before-you-ride"} -->
 <details class="wp-block-details" id="ag-before-you-ride"><summary>Before you ride</summary><!-- wp:list -->
 <ul class="wp-block-list"><!-- wp:list-item -->
-<li><strong>Request the bike on our website.</strong> You can ask for any dates up to the end of next year (right now: 31 December 2027). We check the calendar and confirm by email, usually within a couple of days.</li>
+<li><strong>First request a bike on our website.</strong> We’ll double check the availability and confirm via email, usually within a few days. You can select dates quite far in advance, currently until 31 December 2027.</li>
 <!-- /wp:list-item --><!-- wp:list-item -->
-<li><strong>Loans are usually up to 7 days.</strong> That keeps the bikes moving, so more people get to ride them. Need one longer, for a multi-day race, a bikepacking trip or a project? Tell us why in your request: we make exceptions when there's a need.</li>
+<li><strong>The loan period is usually up to 7 days.</strong> This keeps the fleet rotating so more people get to ride the bikes. Need a bike for longer, for a multi-day race, a bikepacking trip or a project? Tell us why, we’re happy to make exceptions when there’s a good reason.</li>
 <!-- /wp:list-item --><!-- wp:list-item -->
-<li><strong>We always keep one day free between loans.</strong> That's our day to check the bike and pass it on calmly, so please don't ask us to squeeze bookings back to back.</li>
+<li><strong>We always keep one day free between loans.</strong> That’s our day to check the bike and pass it on calmly, so please don’t ask us to squeeze bookings back to back.</li>
 <!-- /wp:list-item --><!-- wp:list-item -->
-<li><strong>Handoffs happen on WhatsApp.</strong> We'll put you in a chat with the rider before or after you, or with the crew, to agree a time and place.</li>
+<li><strong>Handovers happen on WhatsApp.</strong> We’ll put you in a chat with the rider before or after you, or with the crew, to agree a time and place.</li>
 <!-- /wp:list-item --></ul>
 <!-- /wp:list --></details>
 <!-- /wp:details --><!-- wp:details {"anchor":"ag-handing-over"} -->
@@ -81,35 +78,37 @@
 <p><strong>You don't agree on something?</strong> The crew decides, using both checks and the photos.</p>
 <!-- /wp:paragraph --></details>
 <!-- /wp:details --><!-- wp:details {"anchor":"ag-while-you-have-it"} -->
-<details class="wp-block-details" id="ag-while-you-have-it"><summary>While you have it</summary><!-- wp:list -->
+<details class="wp-block-details" id="ag-while-you-have-it"><summary>While it’s yours</summary><!-- wp:list -->
 <ul class="wp-block-list"><!-- wp:list-item -->
-<li><strong>Treat it like your own.</strong> It's not meant as an everyday ride: take it on the rides that make it worth borrowing.</li>
+<li><strong>Take care of it,</strong> it’s a special bike. Take it on rides that make it worth it, it’s not meant to be your everyday commuter.</li>
 <!-- /wp:list-item --><!-- wp:list-item -->
-<li><strong>Something feels off? Tell us early.</strong> A strange noise, a wobbly wheel, a scratch you're not sure about: tap “Something's off?” in My rides or message us. If it needs the bike shop, we tell you when to drop it at Woodstock Cycleworks, and the repair is on us. Small things caught early stay small.</li>
+<li><strong>Something feels off,</strong> let us know: tap “Something’s off?” in My rides or message us. Small things caught early stay small.</li>
 <!-- /wp:list-item --><!-- wp:list-item -->
-<li><strong>Same condition back.</strong> Clean, chain waxed, everything still on it. All our bikes run waxed chains: while you have one, top up with wax-based lube only.</li>
+<li><strong>Same condition back.</strong> Clean, chain waxed, everything still on it. Our bikes run waxed chains, so top up with wax-based lube only.</li>
 <!-- /wp:list-item --><!-- wp:list-item -->
-<li><strong>Back on time.</strong> Someone else is usually waiting for the bike. Need more time? Ask us before your end date and we'll see what we can do.</li>
+<li><strong>Back on time.</strong> Someone else is usually waiting for the bike. Need more time? Ask us before your end date and we’ll see what we can do.</li>
 <!-- /wp:list-item --></ul>
 <!-- /wp:list --></details>
 <!-- /wp:details --><!-- wp:details {"anchor":"ag-events"} -->
 <details class="wp-block-details" id="ag-events"><summary>Races, rides and raffles</summary><!-- wp:paragraph -->
-<p>Taking a bike to an event, from a social ride to an overnight bikepacking trip or a race? Brilliant, tell us which one when you ask. <strong>Racing is harder on a bike than riding</strong>, so for races there's one extra box to tick: <strong>damage that happens while racing, crashes included, is yours to cover.</strong> Everything else stays the same.</p>
-<!-- /wp:paragraph --><!-- wp:paragraph -->
-<p>Some events run raffles with us: the winner gets a bike for the event, and sometimes the entry, nutrition or kit too. <strong>We hold those bikes back until the winner is drawn</strong>, sometimes right before the event; they show as raffle bikes in the calendar. If a raffle bike isn't claimed, it goes back into the pool and you can ask for it.</p>
+<p>Taking a bike to an event, a social ride, an overnight bikepacking trip or a race? Brilliant, let us know when requesting the bike. <strong>Racing is harder on a bike than riding</strong>, so for races there’s one extra box to tick: <strong>damage that happens while racing, crashes included, is yours to cover.</strong> Everything else stays the same.</p>
+<!-- /wp:paragraph -->
+<!-- wp:paragraph -->
+<p>Some events run raffles with us: the winner gets a bike for the event, and sometimes free entry, nutrition and kit. <strong>These bikes are marked as raffle bikes on the calendar until the winner is drawn.</strong> If the winner doesn’t claim it in time, it goes back into the pool and you can request it.</p>
 <!-- /wp:paragraph --></details>
 <!-- /wp:details --><!-- wp:details {"anchor":"ag-share"} -->
 <details class="wp-block-details" id="ag-share"><summary>Share what the bike let you do</summary><!-- wp:paragraph -->
-<p>We love photos, short videos, a GPX file, a few lines about where you went, who you met or what you finally dared to ride. Tag <strong>@cc_x_standert</strong> or send it to us. It helps us show what this project makes possible. You don't need to tell us how great the bike rides: we care much more about the ride, the place and the people.</p>
+<p>We love getting your photos, short videos, GPX files, a recap of your rides, who you met or what and where you finally dared to ride. Tag <strong>@cc_x_standert</strong> or email them to us. It helps us show what this project makes possible. You don’t need to tell us how great the bike rides: <strong>we care much more about the ride, the place and the people.</strong></p>
 <!-- /wp:paragraph --></details>
 <!-- /wp:details --><!-- wp:details {"anchor":"ag-your-details"} -->
 <details class="wp-block-details" id="ag-your-details"><summary>Your details</summary><!-- wp:paragraph -->
-<p>We keep your name, email, WhatsApp number, height (and your weight if you give it, for the tyre pressure) your loan history, your handover checks (and any photos you add to them) and your rating, so we can arrange this loan and future ones. We never sell them. We share your first name and WhatsApp number with the rider you hand the bike to or get it from. When a bike you rode needs fixing, our bike shop, Woodstock Cycleworks, gets your name, WhatsApp number and email, so they can ask you what happened. Ask us anytime to see or delete your details.</p>
+<p>We keep your name, email, WhatsApp number, height, your weight if you give it (to set your tyre pressure), your loan history, your handover checks (and any photos you add) and your rating, so we can arrange your first loan and future ones. <strong>We never sell your info, and it stays with us</strong>, with two exceptions: the rider you hand the bike to or get it from sees your first name and WhatsApp number, and when a bike you rode needs fixing, Woodstock Cycleworks gets your name, WhatsApp number and email, so they can ask you what happened. You can also ask us at any time to see or delete your details.</p>
 <!-- /wp:paragraph --></details>
 <!-- /wp:details --><!-- wp:details {"anchor":"ag-in-short"} -->
 <details class="wp-block-details" id="ag-in-short"><summary>In short</summary><!-- wp:paragraph -->
-<p>Ride it, enjoy it, look after it, bring it back clean, and tell us what you got up to. Then pass it on. <strong>Ride hard, look after it, pass it on.</strong></p>
-<!-- /wp:paragraph --><!-- wp:paragraph -->
+<p>Ride it, enjoy it, look after it, pass it on and please tell us what you got up to.</p>
+<!-- /wp:paragraph -->
+<!-- wp:paragraph -->
 <p><em>Questions? Reply to any of our emails or message us on WhatsApp.</em></p>
 <!-- /wp:paragraph --></details>
 <!-- /wp:details --></div>
