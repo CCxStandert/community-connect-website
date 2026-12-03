@@ -1149,3 +1149,13 @@ body.cc-proj--story, .cc-proj--story .cc-proj-main { background: var(--paper, #F
 	.cc-sride .cc-smap__big, .cc-sride .cc-smap__reg { display: none; }
 	.cc-sride__dot { r: 9px; }
 }
+
+/* 1.19.7: story pages keep one 40px left edge on desktop (hero, credits, film, headings, captions, ride). */
+@media (min-width: 980px) {
+	.cc-proj--story .cc-pbody > h2 { padding-inline: 40px; }
+	.cc-proj--story .cc-pbody > .alignfull figcaption { padding-inline: 40px; }
+	.cc-sride { margin-inline: 40px; }
+	.cc-sride__head { padding-inline: 0; }
+	.cc-sride__tot > div:first-child { padding-left: 0; }
+}
+@media (min-width: 1360px) { .cc-sride { margin-inline: auto; } }
