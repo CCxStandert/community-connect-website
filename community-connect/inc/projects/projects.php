@@ -20,6 +20,7 @@ const CC_PROJECT = 'cc_project';
 
 require_once __DIR__ . '/story.php';
 require_once __DIR__ . '/race.php';
+require_once __DIR__ . '/ride.php';
 
 /** Fields in the "Project details" box: key => [label, type, help]. */
 function cc_project_fields() {

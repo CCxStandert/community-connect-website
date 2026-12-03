@@ -94,9 +94,13 @@ function cc_story_parse_gpx( $file ) {
 	$xml->registerXPathNamespace( 'g', $xml->getNamespaces()[''] ?? 'http://www.topografix.com/GPX/1/1' );
 	$nodes = $xml->xpath( '//g:trkpt' ) ?: ( $xml->xpath( '//g:rtept' ) ?: array() );
 	$pts   = array();
+	$ts    = array();
 	foreach ( $nodes as $n ) {
 		$pts[] = array( (float) $n['lat'], (float) $n['lon'], isset( $n->ele ) ? (float) $n->ele : null );
+		$ts[]  = isset( $n->time ) ? strtotime( (string) $n->time ) : false;
 	}
+	// A recorded ride (times on most points) gets clock times and Strava-like climbing (1 m dead band).
+	$timed = count( array_filter( $ts ) ) > count( $ts ) / 2;
 	if ( count( $pts ) < 2 ) {
 		return null;
 	}
@@ -111,7 +115,10 @@ function cc_story_parse_gpx( $file ) {
 	$max  = -INF;
 	$min  = INF;
 	$maxi = 0;
+	$band = $timed ? 1 : 5;
+	$gcum = array();
 	foreach ( $pts as $i => $p ) {
+		$gcum[ $i ] = $gain;
 		if ( null === $p[2] ) {
 			continue;
 		}
@@ -122,12 +129,13 @@ function cc_story_parse_gpx( $file ) {
 		$min = min( $min, $p[2] );
 		if ( null === $ref ) {
 			$ref = $p[2];
-		} elseif ( $p[2] > $ref + 5 ) {
+		} elseif ( $p[2] > $ref + $band ) {
 			$gain += $p[2] - $ref;
 			$ref   = $p[2];
-		} elseif ( $p[2] < $ref - 5 ) {
+		} elseif ( $p[2] < $ref - $band ) {
 			$ref = $p[2];
 		}
+		$gcum[ $i ] = $gain;
 	}
 	$sample = function ( $n, $with_ele ) use ( $pts, $cum, $total ) {
 		$out = array();
@@ -142,7 +150,7 @@ function cc_story_parse_gpx( $file ) {
 		}
 		return $out;
 	};
-	return array(
+	$out = array(
 		'km'      => round( $total / 1000, 1 ),
 		'gain'    => (int) round( $gain ),
 		'max'     => is_finite( $max ) ? (int) round( $max ) : 0,
@@ -151,6 +159,32 @@ function cc_story_parse_gpx( $file ) {
 		'line'    => $sample( 180, false ),
 		'profile' => $sample( 160, true ),
 	);
+	if ( $timed ) {
+		// For [cc_story_ride]: ~600 points evenly by distance, each [lat, lon, km, height, seconds from the start, climbing so far].
+		$t0 = 0;
+		foreach ( $ts as $t ) {
+			if ( $t ) {
+				$t0 = $t;
+				break;
+			}
+		}
+		$track = array();
+		$j     = 0;
+		$last  = $t0;
+		for ( $k = 0; $k < 600; $k++ ) {
+			$t = $total * $k / 599;
+			while ( $j < count( $cum ) - 2 && $cum[ $j + 1 ] < $t ) {
+				$j++;
+			}
+			$last    = $ts[ $j ] ?: $last;
+			$track[] = array( round( $pts[ $j ][0], 5 ), round( $pts[ $j ][1], 5 ), round( $t / 1000, 2 ), (int) round( (float) $pts[ $j ][2] ), $last - $t0, (int) round( $gcum[ $j ] ) );
+		}
+		$track[599][4] = ( end( $ts ) ?: $last ) - $t0;
+		$track[599][5] = (int) round( $gain );
+		$out['t0']    = $t0;
+		$out['track'] = $track;
+	}
+	return $out;
 }
 
 /* "Story route" part of the Project details box. */
@@ -188,7 +222,7 @@ add_action( 'save_post_' . CC_PROJECT, function ( $id ) {
 			if ( $tmp && is_uploaded_file( $tmp ) && ! $_FILES['cc_story_gpx']['error'][ $i ] ) {
 				$d = cc_story_parse_gpx( $tmp );
 				if ( $d ) {
-					$new[] = array_merge( $days[ count( $new ) ] ?? array(), $d );
+					$new[] = array_merge( array_diff_key( $days[ count( $new ) ] ?? array(), array( 'track' => 1, 't0' => 1 ) ), $d );
 				}
 			}
 		}
