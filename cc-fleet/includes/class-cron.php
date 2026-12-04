@@ -32,14 +32,8 @@ class CC_Fleet_Cron {
 		$today   = CC_Fleet_Settings::today();
 		$summary = array( 'started' => 0, 'reminders' => 0, 'overdue' => 0 );
 
-		// 1. Approved loans whose start day has come are now out (the handoff happens on the day).
-		foreach ( CC_Fleet_Loans::query( array( 'status' => 'approved', 'limit' => 500, 'order' => 'ASC' ) ) as $l ) {
-			if ( $l->start_date <= $today ) {
-				if ( true === CC_Fleet_Loans::set_status( $l->id, 'out', false ) ) {
-					$summary['started']++;
-				}
-			}
-		}
+		// 1. A loan is only "out" once someone confirms the handover (crew app, admin, or the rider-to-rider handoff).
+		//    Until then it stays approved; the crew app lists it under bikes to hand out from its start day.
 
 		// Workshop: bikes with work due today go into the workshop.
 		CC_Fleet_Records::daily();

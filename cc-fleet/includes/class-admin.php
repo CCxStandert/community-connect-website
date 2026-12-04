@@ -107,6 +107,9 @@ class CC_Fleet_Admin {
 		if ( 'returned' === $loan->status ) {
 			$labels['out'] = 'Undo return'; // Reopens this loan; not the rider-to-rider "Handed over".
 		}
+		if ( 'out' === $loan->status ) {
+			$labels['approved'] = 'Not handed over yet'; // Back to booked, no email.
+		}
 		if ( 'held' === $loan->status ) {
 			$labels['approved']  = $loan->rider_id ? 'Give it to the winner' : '';
 			$labels['cancelled'] = 'Release the bike';
@@ -122,7 +125,7 @@ class CC_Fleet_Admin {
 				continue; // The waiting list is for bikes that are taken.
 			}
 			$url   = wp_nonce_url( admin_url( 'admin-post.php?action=cc_fleet_loan_status&id=' . $loan->id . '&to=' . $to ), 'cc_fleet_loan_status_' . $loan->id );
-			$class = in_array( $to, array( 'approved', 'out', 'returned' ), true ) ? 'button button-primary' : 'button';
+			$class = in_array( $to, array( 'approved', 'out', 'returned' ), true ) && ! ( 'out' === $loan->status && 'approved' === $to ) ? 'button button-primary' : 'button';
 			$attrs = 'returned' === $to && class_exists( 'CC_Fleet_Returns' ) ? CC_Fleet_Returns::button_attrs( $loan ) : ''; // Opens the return check-in.
 			$html .= sprintf( '<a class="%s" href="%s"%s>%s</a> ', $class, esc_url( $url ), $attrs, esc_html( $labels[ $to ] ?? $to ) );
 		}

@@ -27,7 +27,7 @@ class CC_Fleet_Loans {
 	const TRANSITIONS = array(
 		'requested' => array( 'approved', 'declined', 'cancelled', 'waiting' ),
 		'approved'  => array( 'out', 'cancelled', 'requested' ),
-		'out'       => array( 'returned' ),
+		'out'       => array( 'returned', 'approved' ), // approved: "not handed over yet" (undo), silent.
 		'returned'  => array( 'out' ),
 		'declined'  => array( 'requested' ),
 		'cancelled' => array( 'requested' ),
@@ -372,6 +372,9 @@ class CC_Fleet_Loans {
 		}
 		if ( ! $force && ! in_array( $status, self::TRANSITIONS[ $loan->status ] ?? array(), true ) ) {
 			return new WP_Error( 'cc_transition', sprintf( 'A %s loan cannot be marked %s.', $loan->status, $status ) );
+		}
+		if ( 'out' === $loan->status && 'approved' === $status ) {
+			$notify = false; // Undoing a handover that didn't happen: the rider was confirmed long ago.
 		}
 		if ( 'offered' === $loan->status && 'approved' === $status && class_exists( 'CC_Fleet_Waitlist' ) ) {
 			CC_Fleet_Waitlist::release_others( $loan );

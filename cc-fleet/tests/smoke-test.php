@@ -169,7 +169,12 @@ echo "Daily jobs\n";
 $start_today = CC_Fleet_Loans::create( array( 'bike_id' => $b13, 'rider_id' => $rider, 'start_date' => $today, 'end_date' => $d( 1 ), 'status' => 'approved' ) );
 $mails = array();
 $sum = CC_Fleet_Cron::run();
-cc_t( 'Approved loan starting today is now out', 'out' === CC_Fleet_Loans::get( $start_today )->status );
+cc_t( 'Approved loan starting today stays booked until handed over', 'approved' === CC_Fleet_Loans::get( $start_today )->status );
+CC_Fleet_Loans::set_status( $start_today, 'out', false );
+$mails_u = count( $mails );
+cc_t( 'A handover that did not happen can be undone, silently', true === CC_Fleet_Loans::set_status( $start_today, 'approved' ) && 'approved' === CC_Fleet_Loans::get( $start_today )->status && count( $mails ) === $mails_u );
+CC_Fleet_Loans::set_status( $start_today, 'out', false ); // Handed over for real: reminders follow.
+$sum = CC_Fleet_Cron::run();
 cc_t( 'Return reminder sent for loan due tomorrow', $sum['reminders'] >= 1 );
 cc_t( 'Crew digest sent', (bool) array_filter( $mails, function ( $m ) { return 0 === strpos( $m['subject'], 'Fleet today' ); } ) );
 $sum2 = CC_Fleet_Cron::run();

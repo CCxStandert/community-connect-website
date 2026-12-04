@@ -118,7 +118,7 @@ class CC_Fleet_Handoff {
 			return;
 		}
 		// Confirmed with pick-up "from the rider before": link them.
-		if ( 'approved' === $status && $loan->bike_id && empty( $loan->handoff_from ) ) {
+		if ( 'approved' === $status && 'out' !== $old && $loan->bike_id && empty( $loan->handoff_from ) ) {
 			$p = CC_Fleet_Loans::pickup( $loan );
 			if ( 'rider' === $p['mode'] && $p['prev'] ) {
 				self::link( $loan->id, $p['prev']->id, 'confirm' );
