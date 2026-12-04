@@ -356,10 +356,10 @@ add_shortcode( 'cc_race_hop', function () {
 		. '</section>';
 } );
 
-/* ---------- [cc_film url="" title=""] — a second film inside a story ---------- */
+/* ---------- [cc_film url="" title="" poster=""] — a second film inside a story ---------- */
 add_shortcode( 'cc_film', function ( $atts ) {
-	$a = shortcode_atts( array( 'url' => '', 'title' => '', 'note' => '' ), $atts );
-	$p = function_exists( 'cc_project_player' ) ? cc_project_player( $a['url'], '', $a['title'] ? 'Play ' . $a['title'] : 'Play the film' ) : '';
+	$a = shortcode_atts( array( 'url' => '', 'title' => '', 'note' => '', 'poster' => '' ), $atts );
+	$p = function_exists( 'cc_project_player' ) ? cc_project_player( $a['url'], $a['poster'], $a['title'] ? 'Play ' . $a['title'] : 'Play the film' ) : '';
 	if ( ! $p ) {
 		return '';
 	}

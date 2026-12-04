@@ -32,6 +32,7 @@ function cc_project_fields() {
 		'credits'    => array( 'Credits', 'textarea', 'One per line, "Label: Name", e.g. "Photos: Julian Robinet". Shown in the strip under the title.' ),
 		'film'       => array( 'Main film', 'url', 'YouTube, Vimeo or Bunny Stream link (or an .mp4). Plays on the page; nothing loads until someone presses play.' ),
 		'film_title' => array( 'Film heading', 'text', 'Default: "The film"' ),
+		'film_poster' => array( 'Film thumbnail', 'image', 'The picture shown before the film plays. Empty: the film host\'s own preview image.' ),
 		'logo'       => array( 'Title logo', 'text', 'Story look: name of a logo in the theme (assets/images/logos/NAME.svg), shown in white on the cover photo instead of the title.' ),
 		'film_date'  => array( 'Film released', 'date', 'When the film went online (for Google video results). Empty: the date this story was published.' ),
 		'hero_video' => array( 'Cover video (.mp4)', 'url', 'Optional short silent loop that plays behind the title instead of the cover photo.' ),
@@ -89,6 +90,13 @@ add_action( 'pre_get_posts', function ( $q ) {
 
 /* ---------- Admin box ---------- */
 
+add_action( 'admin_enqueue_scripts', function () {
+	$s = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+	if ( $s && CC_PROJECT === $s->post_type ) {
+		wp_enqueue_media();
+	}
+} );
+
 add_action( 'add_meta_boxes', function () {
 	add_meta_box( 'cc-project', 'Project details', 'cc_project_box', CC_PROJECT, 'normal', 'high' );
 } );
@@ -108,6 +116,11 @@ function cc_project_box( $post ) {
 			echo '</select>';
 		} elseif ( 'textarea' === $f[1] ) {
 			printf( '<textarea id="cc_p_%1$s" name="%2$s" rows="4" class="large-text">%3$s</textarea>', esc_attr( $k ), esc_attr( $name ), esc_textarea( $v ) );
+		} elseif ( 'image' === $f[1] ) {
+			printf(
+				'<div class="cc-pimg"><img src="%4$s" alt="" style="display:%5$s;max-width:320px;height:auto;margin:0 0 8px"><input id="cc_p_%1$s" type="url" name="%3$s" value="%4$s" class="regular-text" style="width:100%%;margin-bottom:8px" placeholder="https://…"><button type="button" class="button cc-pimg__pick">Choose image</button> <button type="button" class="button-link cc-pimg__clear" style="margin-left:8px">Remove</button></div>',
+				esc_attr( $k ), '', esc_attr( $name ), esc_attr( $v ), $v ? 'block' : 'none'
+			);
 		} else {
 			printf( '<input id="cc_p_%1$s" type="%2$s" name="%3$s" value="%4$s" class="regular-text" style="width:100%%">', esc_attr( $k ), in_array( $f[1], array( 'url', 'date' ), true ) ? $f[1] : 'text', esc_attr( $name ), esc_attr( $v ) );
 		}
@@ -116,6 +129,20 @@ function cc_project_box( $post ) {
 		}
 		echo '</td></tr>';
 	}
+	?>
+<script>
+jQuery(function($){
+	$(document).on('click','.cc-pimg__pick',function(e){e.preventDefault();var box=$(this).closest('.cc-pimg');
+		var fr=wp.media({title:'Choose the film thumbnail',library:{type:'image'},multiple:false,button:{text:'Use this image'}});
+		fr.on('select',function(){var a=fr.state().get('selection').first().toJSON();var u=(a.sizes&&a.sizes.large?a.sizes.large.url:a.url);
+			if(a.sizes&&a.sizes.full&&a.width<=2400)u=a.sizes.full.url;
+			box.find('input').val(u);box.find('img').attr('src',u).show();});
+		fr.open();});
+	$(document).on('click','.cc-pimg__clear',function(e){e.preventDefault();var box=$(this).closest('.cc-pimg');box.find('input').val('');box.find('img').hide();});
+	$(document).on('change','.cc-pimg input',function(){var u=$(this).val();$(this).closest('.cc-pimg').find('img').attr('src',u).toggle(!!u);});
+});
+</script>
+	<?php
 	echo '</table><p class="description">The intro under the title is the <strong>Excerpt</strong> (sidebar). The cover is the <strong>Featured image</strong>. Build the story below with the "Project" patterns: chapter, photo row, quote.</p>';
 }
 
@@ -128,7 +155,7 @@ add_action( 'save_post_' . CC_PROJECT, function ( $id ) {
 		if ( ! isset( $in[ $k ] ) ) {
 			continue;
 		}
-		$v = 'url' === $f[1] ? esc_url_raw( trim( $in[ $k ] ) ) : ( 'textarea' === $f[1] ? sanitize_textarea_field( $in[ $k ] ) : sanitize_text_field( $in[ $k ] ) );
+		$v = in_array( $f[1], array( 'url', 'image' ), true ) ? esc_url_raw( trim( $in[ $k ] ) ) : ( 'textarea' === $f[1] ? sanitize_textarea_field( $in[ $k ] ) : sanitize_text_field( $in[ $k ] ) );
 		update_post_meta( $id, '_cc_p_' . $k, $v );
 	}
 } );
@@ -180,7 +207,7 @@ function cc_project_video( $url ) {
 	// Bunny Stream: iframe.mediadelivery.net/embed/<library>/<video> or /play/<library>/<video>.
 	if ( preg_match( '~(?:iframe|player)\.mediadelivery\.net/(?:embed|play)/(\d+)/([\w-]+)~', $url, $m ) ) {
 		$cdn = cc_bunny_cdn_hosts();
-		return array( 'type' => 'iframe', 'embed' => 'https://iframe.mediadelivery.net/embed/' . $m[1] . '/' . $m[2] . '?autoplay=true&preload=true', 'thumb' => isset( $cdn[ $m[1] ] ) ? 'https://' . $cdn[ $m[1] ] . '/' . $m[2] . '/thumbnail.jpg' : '', 'watch' => '', 'host' => 'bunny' );
+		return array( 'type' => 'iframe', 'embed' => 'https://iframe.mediadelivery.net/embed/' . $m[1] . '/' . $m[2] . '?autoplay=true&preload=true', 'thumb' => isset( $cdn[ $m[1] ] ) ? 'https://' . $cdn[ $m[1] ] . '/' . $m[2] . '/thumbnail.jpg' : '', 'watch' => '', 'host' => 'bunny', 'hls' => isset( $cdn[ $m[1] ] ) ? 'https://' . $cdn[ $m[1] ] . '/' . $m[2] . '/playlist.m3u8' : '' );
 	}
 	if ( preg_match( '~\.(mp4|webm|mov)(\?|$)~i', $url ) ) {
 		return array( 'type' => 'file', 'embed' => $url, 'thumb' => '', 'watch' => '' );
@@ -209,10 +236,11 @@ function cc_project_player( $url, $poster = '', $label = 'Play the film' ) {
 		return sprintf( '<div class="cc-player cc-player--file"><video controls playsinline preload="none"%s src="%s"></video></div>', $poster ? ' poster="' . esc_url( $poster ) . '"' : '', esc_url( $v['embed'] ) );
 	}
 	return sprintf(
-		'<div class="cc-player" data-embed="%1$s">%2$s<button type="button" class="cc-player__play" aria-label="%3$s"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><span>%3$s</span></button></div>',
+		'<div class="cc-player" data-embed="%1$s"%4$s>%2$s<button type="button" class="cc-player__play" aria-label="%3$s"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><span>%3$s</span></button></div>',
 		esc_url( $v['embed'] ),
 		$poster ? '<img src="' . esc_url( $poster ) . '" alt="' . esc_attr( 'Play the film' === $label ? 'Film still' : $label ) . '" width="1280" height="720" loading="lazy" decoding="async">' : '',
-		esc_html( $label )
+		esc_html( $label ),
+		! empty( $v['hls'] ) ? ' data-hls="' . esc_url( $v['hls'] ) . '"' : ''
 	);
 }
 
@@ -371,7 +399,7 @@ add_shortcode( 'cc_project_film', function () {
 	$v     = cc_project_video( $film );
 	$title = cc_project_get( $id, 'film_title' ) ?: 'The film';
 	return '<section class="cc-pfilm cc-pfilm--' . esc_attr( cc_project_get( $id, 'look' ) ?: 'cc' ) . '" id="film"><div class="max cc-pfilm__in"><p class="cc-pfilm__eye">' . esc_html( $title ) . '</p>'
-		. cc_project_player( $film, $v['thumb'] ? '' : cc_project_cover( $id, 'full' ), 'Play ' . strtolower( $title ) )
+		. cc_project_player( $film, cc_project_get( $id, 'film_poster' ) ?: ( $v['thumb'] ? '' : cc_project_cover( $id, 'full' ) ), 'Play ' . strtolower( $title ) )
 		. ( ! empty( $v['watch'] ) ? '<a class="cc-pfilm__ext" href="' . esc_url( $v['watch'] ) . '" target="_blank" rel="noopener">Watch on ' . ( false !== strpos( $v['watch'], 'vimeo' ) ? 'Vimeo' : 'YouTube' ) . ' <svg class="cc-ext" width="11" height="11" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2.5 9.5 9.5 2.5M3.5 2.5h6v6" fill="none" stroke="currentColor" stroke-width="1.1"/></svg></a>' : '' )
 		. '</div></section>';
 } );
@@ -426,9 +454,22 @@ add_action( 'wp_footer', function () {
 	?>
 <script>
 (function(){
+/* Films: where the browser plays the stream itself (phones, Safari), the film is readied behind its thumbnail
+   and starts with the tap. Elsewhere, or if the stream can't be read, the host's own player loads on the tap. */
+var HLS=(function(){var t=document.createElement('video');return !!(t.canPlayType&&t.canPlayType('application/vnd.apple.mpegurl'));})();
+function frame(p){var f=document.createElement('iframe');f.src=p.dataset.embed;f.allow='autoplay; fullscreen; picture-in-picture; encrypted-media';f.allowFullscreen=true;f.title='Film';p.innerHTML='';p.appendChild(f);p._v=null;p.classList.add('is-on');}
+function warm(p){if(p._v||p._bad||!HLS||!p.dataset.hls)return;var v=document.createElement('video'),im=p.querySelector('img');
+  v.setAttribute('playsinline','');v.playsInline=true;v.preload='metadata';if(im)v.poster=im.currentSrc||im.src;
+  v.addEventListener('error',function(){p._bad=1;if(p._v!==v)return;if(p.classList.contains('is-on')){frame(p);}else{v.remove();p._v=null;}});
+  v.src=p.dataset.hls;p.insertBefore(v,p.firstChild);p._v=v;}
+var ps=[].slice.call(document.querySelectorAll('.cc-player[data-hls]'));
+if(HLS&&ps.length&&'IntersectionObserver' in window&&!(navigator.connection&&navigator.connection.saveData)){
+  var wio=new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting){warm(en.target);wio.unobserve(en.target);}});},{rootMargin:'600px 0px'});
+  ps.forEach(function(p){wio.observe(p);});}
 document.addEventListener('click',function(e){
-  var b=e.target.closest('.cc-player__play'); if(b){var p=b.closest('.cc-player'),f=document.createElement('iframe');
-    f.src=p.dataset.embed;f.allow='autoplay; fullscreen; picture-in-picture; encrypted-media';f.allowFullscreen=true;f.title='Film';p.innerHTML='';p.appendChild(f);p.classList.add('is-on');return;}
+  var b=e.target.closest('.cc-player__play'); if(b){var p=b.closest('.cc-player');warm(p);var v=p._v;
+    if(v){var im=p.querySelector('img');if(im)im.remove();b.remove();v.controls=true;v.preload='auto';p.classList.add('is-on');var pr=v.play();if(pr&&pr.catch)pr.catch(function(){});return;}
+    frame(p);return;}
   var c=e.target.closest('.cc-projs__chips .chip'); if(c){var bar=c.parentNode,k=c.dataset.k;
     bar.querySelectorAll('.chip').forEach(function(x){var on=x===c;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on?'true':'false');});
     document.querySelectorAll('.cc-projs__grid--all .cc-pcard').forEach(function(li){li.hidden=!!k&&li.dataset.kind!==k;});}
