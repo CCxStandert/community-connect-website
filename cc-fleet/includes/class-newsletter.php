@@ -33,6 +33,10 @@ class CC_Fleet_Newsletter {
 		add_action( 'template_redirect', array( __CLASS__, 'handle_links' ), 1 );
 		// Weekly: check the Brevo connection. Keeps the API key in use (Brevo retires keys after 90 idle days).
 		add_action( 'cc_nl_brevo_ping', array( __CLASS__, 'brevo_check' ) );
+		// Everyone who asks for a bike on the website joins the list (the request form says so).
+		add_action( 'cc_fleet_loan_created', array( __CLASS__, 'on_request' ) );
+		add_action( 'cc_nl_push_pending', array( __CLASS__, 'push_pending' ) );
+		add_action( 'admin_init', array( __CLASS__, 'maybe_add_riders' ) );
 		add_action( 'init', function () {
 			if ( ! wp_next_scheduled( 'cc_nl_brevo_ping' ) ) {
 				wp_schedule_event( time() + HOUR_IN_SECONDS, 'weekly', 'cc_nl_brevo_ping' );
@@ -124,6 +128,80 @@ class CC_Fleet_Newsletter {
 		}
 		self::send_confirm( $email, $first, $token );
 		return 'check';
+	}
+
+	const RIDER_NOTE = 'Asking for a bike also puts you on our newsletter: rides, events and new bikes, only when there’s news. Every issue has a one-click unsubscribe.';
+
+	/**
+	 * A rider joins the list directly, without a confirmation email. Someone who unsubscribed stays out.
+	 * Returns 'added', 'already', 'unsubscribed' or '' (no usable email).
+	 */
+	public static function add_rider( $rider, $source = 'request' ) {
+		global $wpdb;
+		$email = $rider ? strtolower( sanitize_email( (string) $rider->email ) ) : '';
+		if ( ! $email || ! is_email( $email ) ) {
+			return '';
+		}
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table() . ' WHERE email = %s', $email ) ); // phpcs:ignore
+		if ( $row && 'unsubscribed' === $row->status ) {
+			return 'unsubscribed';
+		}
+		if ( $row && 'confirmed' === $row->status ) {
+			return 'already';
+		}
+		$parts = preg_split( '/\s+/', trim( (string) $rider->name ), 2 );
+		$now   = current_time( 'mysql' );
+		$why   = 'request' === $source ? 'Joined with a bike request; the request form says so: "' . self::RIDER_NOTE . '"' : 'Added as a rider who had asked for a bike before.';
+		$data  = array( 'status' => 'confirmed', 'confirmed_at' => $now, 'unsubscribed_at' => null, 'source' => sanitize_key( $source ), 'consent' => $why . ' [' . $now . ']' );
+		if ( $row ) {
+			$wpdb->update( self::table(), $data, array( 'id' => $row->id ) ); // Was waiting for a confirmation click.
+		} else {
+			$wpdb->insert( self::table(), $data + array(
+				'email' => $email, 'first_name' => sanitize_text_field( $parts[0] ?? '' ), 'last_name' => sanitize_text_field( $parts[1] ?? '' ),
+				'token' => wp_generate_password( 32, false, false ), 'created_at' => $now,
+			) );
+		}
+		if ( self::settings()['brevo_key'] && ! wp_next_scheduled( 'cc_nl_push_pending' ) ) {
+			wp_schedule_single_event( time() + 30, 'cc_nl_push_pending' ); // Off the visitor's request.
+		}
+		return 'added';
+	}
+
+	public static function on_request( $loan_id ) {
+		$loan = CC_Fleet_Loans::get( $loan_id );
+		if ( $loan && 'web' === $loan->source && $loan->rider_id ) {
+			self::add_rider( CC_Fleet_Riders::get( $loan->rider_id ), 'request' );
+		}
+	}
+
+	/** Copies confirmed subscribers Brevo hasn't seen yet, a batch at a time. */
+	public static function push_pending() {
+		global $wpdb;
+		if ( ! self::settings()['brevo_key'] ) {
+			return;
+		}
+		$ids = (array) $wpdb->get_col( 'SELECT id FROM ' . self::table() . " WHERE status = 'confirmed' AND synced_at IS NULL ORDER BY id ASC LIMIT 40" ); // phpcs:ignore
+		$ok  = 0;
+		foreach ( $ids as $id ) {
+			$ok += true === self::brevo_push( (int) $id ) ? 1 : 0;
+		}
+		if ( 40 === count( $ids ) && $ok && ! wp_next_scheduled( 'cc_nl_push_pending' ) ) {
+			wp_schedule_single_event( time() + 60, 'cc_nl_push_pending' );
+		}
+	}
+
+	/** Once: every rider with an email who asked for a bike before joins the list. */
+	public static function maybe_add_riders() {
+		if ( get_option( 'cc_nl_riders_added' ) || ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		update_option( 'cc_nl_riders_added', current_time( 'mysql' ), false );
+		global $wpdb;
+		$n = 0;
+		foreach ( (array) $wpdb->get_results( 'SELECT r.* FROM ' . CC_Fleet_Riders::table() . " r WHERE r.email <> '' AND EXISTS (SELECT 1 FROM " . CC_Fleet_Loans::table() . ' l WHERE l.rider_id = r.id)' ) as $r ) { // phpcs:ignore
+			$n += 'added' === self::add_rider( $r, 'rider' ) ? 1 : 0;
+		}
+		CC_Fleet_Install::log( 'settings', 0, 'newsletter', $n . ' earlier riders added to the list' );
 	}
 
 	/** A short, salted hash of the visitor's address: enough to spot abuse, not to identify anyone. */
@@ -404,7 +482,7 @@ class CC_Fleet_Newsletter {
 		if ( $note ) {
 			echo '<div class="notice notice-info is-dismissible"><p>' . esc_html( $note ) . '</p></div>';
 		}
-		printf( '<p><b>%d confirmed</b> · %d waiting for their confirmation · %d unsubscribed. Only confirmed subscribers may get the newsletter.</p>', (int) $c['confirmed'], (int) $c['pending'], (int) $c['unsubscribed'] );
+		printf( '<p><b>%d confirmed</b> · %d waiting for their confirmation · %d unsubscribed. Riders who ask for a bike join directly; everyone else confirms by email.</p>', (int) $c['confirmed'], (int) $c['pending'], (int) $c['unsubscribed'] );
 		echo '<p><a class="button button-primary" href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=cc_nl_export' ), 'cc_nl_export' ) ) . '">Export confirmed (CSV)</a></p>';
 
 		echo '<h2>Send with Brevo</h2><p>Paste an API key from Brevo (Settings → SMTP &amp; API → API keys) and the ID of the list to fill. Every confirmed subscriber is copied there, and unsubscribes are passed on. Write and send the newsletter in Brevo.</p>';

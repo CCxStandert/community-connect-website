@@ -181,6 +181,16 @@ $sum2 = CC_Fleet_Cron::run();
 cc_t( 'Reminder not sent twice', 0 === $sum2['reminders'] );
 cc_t( 'Daily job is scheduled', (bool) wp_next_scheduled( CC_Fleet_Cron::HOOK ) );
 
+echo "Newsletter from requests\n";
+global $wpdb;
+$nl_r  = CC_Fleet_Riders::upsert( array( 'name' => 'Nomsa Letter', 'email' => 'nomsa.letter@example.org', 'phone' => '+27820000111' ) );
+$nl_l  = CC_Fleet_Loans::create( array( 'bike_id' => $b13, 'rider_id' => $nl_r, 'start_date' => $d( 40 ), 'end_date' => $d( 41 ), 'status' => 'requested', 'source' => 'web' ), true );
+$nl_row = $wpdb->get_row( "SELECT * FROM " . CC_Fleet_Newsletter::table() . " WHERE email = 'nomsa.letter@example.org'" );
+cc_t( 'A website request puts the rider on the newsletter, confirmed', $nl_row && 'confirmed' === $nl_row->status && 'Nomsa' === $nl_row->first_name && 'request' === $nl_row->source );
+$wpdb->update( CC_Fleet_Newsletter::table(), array( 'status' => 'unsubscribed' ), array( 'id' => $nl_row->id ) );
+cc_t( 'Someone who unsubscribed is not added again', 'unsubscribed' === CC_Fleet_Newsletter::add_rider( CC_Fleet_Riders::get( $nl_r ) ) && 'unsubscribed' === $wpdb->get_var( "SELECT status FROM " . CC_Fleet_Newsletter::table() . " WHERE id = " . (int) $nl_row->id ) );
+CC_Fleet_Loans::delete( $nl_l );
+
 echo "Privacy\n";
 $exp = CC_Fleet_Privacy::export( 'naledi@example.org' );
 cc_t( 'Export returns profile + loans', count( $exp['data'] ) >= 2 );

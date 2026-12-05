@@ -215,6 +215,7 @@ class CC_Fleet_Frontend {
 			<p class="cc-error" data-cc-error="consent" hidden></p>
 			</div>
 			<p class="cc-agreed" data-cc-agreed hidden></p>
+			<p class="cc-hint cc-nl-note"><?php echo esc_html( CC_Fleet_Newsletter::RIDER_NOTE ); ?></p>
 			<div class="cc-hp" aria-hidden="true"><label for="<?php echo esc_attr( $uid ); ?>">Website</label><input id="<?php echo esc_attr( $uid ); ?>" type="text" name="website" tabindex="-1" autocomplete="off"></div>
 			<input type="hidden" name="t" value="" data-cc-t>
 			<p class="cc-error cc-error--form" data-cc-error="form" hidden></p>
