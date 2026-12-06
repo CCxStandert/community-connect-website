@@ -272,7 +272,9 @@ function cc_seo_schema() {
 		'url' => $home, 'logo' => get_theme_file_uri( 'assets/images/cc-icon.png' ),
 		'description' => 'A bicycle collective in Cape Town that shares Standert bikes for free.',
 		'email' => 'contact@community-connect.cc',
-		'address' => array( '@type' => 'PostalAddress', 'addressLocality' => 'Cape Town', 'addressRegion' => 'Western Cape', 'addressCountry' => 'ZA' ),
+		'address' => array( '@type' => 'PostalAddress', 'streetAddress' => '22 Hilyard Street', 'addressLocality' => 'Cape Town', 'postalCode' => '7925', 'addressRegion' => 'Western Cape', 'addressCountry' => 'ZA' ),
+		'location' => array( '@type' => 'Place', 'name' => 'CC HUB', 'address' => array( '@type' => 'PostalAddress', 'streetAddress' => '22 Hilyard Street', 'addressLocality' => 'Cape Town', 'postalCode' => '7925', 'addressCountry' => 'ZA' ) ),
+		'areaServed' => 'Cape Town',
 		'sameAs' => array( 'https://www.instagram.com/cc_x_standert/', 'https://www.strava.com/clubs/cc_x_standert' ),
 	);
 	$out = array();
