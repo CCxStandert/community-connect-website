@@ -32,10 +32,38 @@
     ['Ready to collect', ['fixed'], 'Done. The crew picks it up.']
   ];
 
+  // What the shop has to do for each status. rank 1 = most urgent; mine = it is the shop's move.
+  var ACT = {
+    approved: { rank: 1, mine: true,  tag: 'Go ahead: fix it',            why: 'The crew approved the quote. Fix the bike, then mark it fixed.' },
+    received: { rank: 2, mine: true,  tag: 'Quote it, or fix it if small', why: 'The bike is at the shop. Send a quote, or fix it straight away if it is small.' },
+    sent:     { rank: 3, mine: true,  tag: 'Tap when the bike arrives',     why: 'The crew is bringing this bike over. Tap “The bike is here” when it arrives.' },
+    quoted:   { rank: 4, mine: false, tag: 'Waiting for the crew',          why: '' },
+    fixed:    { rank: 5, mine: false, tag: 'Waiting for pickup',            why: '' }
+  };
+  function ellip(t, n) { t = String(t || ''); return t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + '…' : t; }
+
   function card(j) {
+    var a = ACT[j.status];
     var sub = j.status === 'approved' ? 'Go ahead · ' + money(j.quote) : j.status === 'quoted' ? 'Quote ' + money(j.quote) : j.status === 'fixed' ? 'Invoice ' + money(j.final) : 'Since ' + j.since;
-    return '<button type="button" class="ln' + (j.status === 'approved' ? ' hot' : '') + '" data-job="' + j.id + '"><b>' + esc(j.cc) + '</b> · ' + esc(j.model) +
-      '<span class="sub">' + esc(j.problem.split('\n')[0]).slice(0, 140) + '</span><span class="sub m">' + esc(sub) + ' →</span></button>';
+    var cls = 'ln' + (j.status === 'approved' ? ' hot' : '') + (a && !a.mine ? ' wait' : '');
+    return '<button type="button" class="' + cls + '" data-job="' + j.id + '">' +
+      (a ? '<span class="tag' + (a.mine ? ' mine' : '') + '">' + esc(a.tag) + '</span>' : '') +
+      '<b>' + esc(j.cc) + '</b> · ' + esc(j.model) +
+      '<span class="sub">' + esc(ellip(j.problem.split('\n')[0], 110)) + '</span><span class="sub m">' + esc(sub) + ' →</span></button>';
+  }
+
+  function nextUp(open) {
+    var mine = open.filter(function (j) { return ACT[j.status] && ACT[j.status].mine; });
+    mine.sort(function (a, b) { return ACT[a.status].rank - ACT[b.status].rank || a.id - b.id; });
+    if (!mine.length) {
+      var wait = open.length;
+      return '<section class="next none"><p class="m" style="margin:0 0 6px">[Do this next]</p><h2>Nothing for you right now.</h2><p>' +
+        (wait ? 'Everything open is waiting on the crew or on pickup.' : 'No open jobs.') + '</p></section>';
+    }
+    var j = mine[0], a = ACT[j.status], more = mine.length - 1;
+    return '<section class="next' + (j.status === 'approved' ? ' go' : '') + '"><p class="m" style="margin:0 0 6px">[Do this next' + (more ? ' · ' + more + ' more after' : '') + ']</p>' +
+      '<h2>' + esc(a.tag) + '</h2><p><b>' + esc(j.cc) + '</b> · ' + esc(j.model) + '. ' + esc(a.why) + '</p>' +
+      '<button type="button" class="b1" data-job="' + j.id + '">Open ' + esc(j.cc) + '</button></section>';
   }
 
   function render() {
@@ -44,11 +72,13 @@
     var h = '<header class="cx-top"><div class="cx-top__row"><span class="cx-brand"><img src="' + esc(C.logo) + '" alt="Community Connect"><small>× ' + esc(C.shop) + '</small></span><span class="m mute">' + esc(C.me) + '</span></div></header><main>';
     h += '<section class="hd"><div><p class="m" style="margin:0 0 8px">[' + open.length + ' open ' + (open.length === 1 ? 'job' : 'jobs') + ']</p><h1>Workshop</h1></div><p>' +
       (go ? go + ' ready to go ahead. ' : '') + 'Quotes up to ' + esc(money(C.limit)) + ' are approved straight away.</p></section>';
+    h += nextUp(open);
     h += '<section class="cols">';
     COLS.forEach(function (c) {
       var list = open.filter(function (j) { return c[1].indexOf(j.status) > -1; });
+      if (!list.length) { h += '<div class="col none"><p class="m lab" style="margin:0">[' + esc(c[0]) + ' · 0] <span class="mute">Nothing here</span></p></div>'; return; }
       h += '<div class="col' + (c[1].indexOf('approved') > -1 && go ? ' pink' : '') + '"><p class="m lab">[' + esc(c[0]) + ' · ' + list.length + ']</p><p class="mute" style="margin:-4px 0 10px;font-size:13px">' + esc(c[2]) + '</p>' +
-        (list.length ? list.map(card).join('') : '<p class="empty">Nothing here.</p>') + '</div>';
+        list.map(card).join('') + '</div>';
     });
     h += '</section>';
     var st = S.stock || [];
