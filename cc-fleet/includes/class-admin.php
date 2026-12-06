@@ -313,10 +313,6 @@ class CC_Fleet_Admin {
 			while ( $i < $days ) {
 				$d    = CC_Fleet_Loans::add_days( $start, $i );
 				$hit  = null;
-				if ( $asg && $d >= $asg['since'] ) {
-					printf( '<td colspan="%d" class="cc-tl-loan cc-tl--assigned"><a href="%s" title="%s">%s</a></td>', $days - $i, esc_url( get_edit_post_link( $bike_id ) ), esc_attr( 'Assigned long-term since ' . $asg['since'] ), esc_html( $asg['name'] . ' · long-term' ) );
-					break;
-				}
 				foreach ( $loans as $l ) {
 					if ( $l->start_date <= $d && CC_Fleet_Loans::effective_end( $l ) >= $d && ( 'requested' !== $l->status || ! $hit ) ) {
 						$hit = $l;
@@ -324,6 +320,27 @@ class CC_Fleet_Admin {
 							break;
 						}
 					}
+				}
+				if ( ! $hit && $asg && $d >= $asg['since'] ) {
+					// Long-term rider holds the bike on every day not covered by a lend-out loan.
+					$run = 1;
+					while ( $i + $run < $days ) {
+						$nd = CC_Fleet_Loans::add_days( $start, $i + $run );
+						$cov = false;
+						foreach ( $loans as $l ) {
+							if ( 'held' !== $l->status && $l->start_date <= $nd && CC_Fleet_Loans::effective_end( $l ) >= $nd ) {
+								$cov = true;
+								break;
+							}
+						}
+						if ( $cov ) {
+							break;
+						}
+						$run++;
+					}
+					printf( '<td colspan="%d" class="cc-tl-loan cc-tl--assigned"><a href="%s" title="%s">%s</a></td>', $run, esc_url( get_edit_post_link( $bike_id ) ), esc_attr( 'Assigned long-term since ' . $asg['since'] ), esc_html( $asg['name'] . ' · long-term' ) );
+					$i += $run;
+					continue;
 				}
 				if ( $hit ) {
 					$span = min( $days - $i, CC_Fleet_Loans::days_between( $d, CC_Fleet_Loans::effective_end( $hit ) ) + 1 );
