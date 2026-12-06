@@ -39,16 +39,35 @@
 		});
 	}
 
-	/* The letter. */
+	/* The letter: opens on a click, and reads in German or English (data-lang on each text, data-set-lang on the two buttons). */
 	var more = one('[data-letter]'), letterBtn = one('[data-letter-btn]');
+	var lang = (more && more.getAttribute('data-lang-default')) || 'en';
+	function label(kind) {
+		return (letterBtn && (letterBtn.getAttribute('data-' + kind + '-' + lang) || letterBtn.getAttribute('data-' + kind + '-en')))
+			|| (kind === 'close' ? 'Close the letter' : 'Read the whole letter');
+	}
+	function setLang(l) {
+		lang = l;
+		all('[data-lang]').forEach(function (el) {
+			if (el.getAttribute('data-lang') === l) { el.removeAttribute('hidden'); } else { el.setAttribute('hidden', ''); }
+		});
+		all('[data-set-lang]').forEach(function (b) {
+			b.setAttribute('aria-pressed', b.getAttribute('data-set-lang') === l ? 'true' : 'false');
+		});
+		if (letterBtn) { letterBtn.textContent = label(more && more.hasAttribute('hidden') ? 'open' : 'close'); }
+	}
+	all('[data-set-lang]').forEach(function (b) {
+		b.addEventListener('click', function () { setLang(b.getAttribute('data-set-lang')); });
+	});
 	if (more && letterBtn) {
 		letterBtn.addEventListener('click', function () {
 			var open = more.hasAttribute('hidden');
 			if (open) { more.removeAttribute('hidden'); } else { more.setAttribute('hidden', ''); }
 			letterBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-			letterBtn.textContent = open ? 'Close the letter' : 'Read the whole letter';
+			letterBtn.textContent = label(open ? 'close' : 'open');
 		});
 	}
+	if (all('[data-set-lang]').length) { setLang(lang); }
 
 	/* Months. */
 	var months = all('button[data-m]');

@@ -88,3 +88,10 @@ body.cc-report { margin: 0; background: #F4EEE4; color: #141217; font-family: 'I
 .cc-report-admin a { padding: 8px 12px; border-radius: 999px; text-decoration: none; }
 .cc-report-admin a[aria-current="page"] { background: #FFB1EC; }
 @media print { .cc-report-admin { display: none; } }
+
+/* Letter language switch: Deutsch | English. */
+.cc-lang { display: inline-flex; border: 1.5px solid #141217; border-radius: 999px; overflow: hidden; }
+.cc-lang button { margin: 0; padding: 8px 14px; border: 0; background: transparent; color: #141217; font: 500 12px/1 'IBM Plex Mono', monospace; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+.cc-lang button + button { border-left: 1.5px solid #141217; }
+.cc-lang button[aria-pressed="true"] { background: #141217; color: #F4EEE4; }
+.cc-lang button:focus-visible { outline: 2px solid #141217; outline-offset: -4px; }
