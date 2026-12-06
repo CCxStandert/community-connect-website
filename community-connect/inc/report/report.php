@@ -174,11 +174,19 @@ function cc_report_serve() {
 }
 
 function cc_report_head( $title, $script = true ) {
-	$icon = get_site_icon_url( 64 );
+	$icon  = get_site_icon_url( 32 );
+	$share = get_theme_file_uri( 'assets/images/share-report.jpg' );
 	echo "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n";
 	echo "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n";
 	echo "<meta name=\"robots\" content=\"noindex, nofollow, noarchive\">\n<meta name=\"referrer\" content=\"same-origin\">\n";
 	echo '<title>' . esc_html( $title ) . "</title>\n";
+	echo '<meta name="description" content="Community Connect × Standert. Private report, password needed.">' . "\n";
+	echo '<meta property="og:site_name" content="Community Connect">' . "\n" . '<meta property="og:type" content="website">' . "\n";
+	echo '<meta property="og:title" content="' . esc_attr( $title ) . '">' . "\n";
+	echo '<meta property="og:description" content="Community Connect × Standert. Private report, password needed.">' . "\n";
+	echo '<meta property="og:image" content="' . esc_url( $share ) . '">' . "\n" . '<meta property="og:image:width" content="1200">' . "\n" . '<meta property="og:image:height" content="630">' . "\n";
+	echo '<meta name="twitter:card" content="summary_large_image">' . "\n" . '<meta name="twitter:image" content="' . esc_url( $share ) . '">' . "\n";
+	echo '<link rel="apple-touch-icon" href="' . esc_url( get_theme_file_uri( 'assets/images/cc-apple-touch-icon.png' ) ) . "\">\n";
 	if ( $icon ) {
 		echo '<link rel="icon" href="' . esc_url( $icon ) . "\">\n";
 	}

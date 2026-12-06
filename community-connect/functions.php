@@ -109,6 +109,26 @@ add_action( 'after_switch_theme', function () {
 } );
 
 /**
+ * Browser icon: the CC leopard on ink, for the tab, bookmarks, phones and /favicon.ico.
+ * Overrides whatever site icon is set in the editor so every page agrees.
+ */
+add_filter( 'get_site_icon_url', function ( $url, $size ) {
+	$f = ( (int) $size > 0 && (int) $size <= 32 ) ? 'cc-leopard-32.png' : ( (int) $size > 0 && (int) $size <= 192 ? 'cc-leopard-192.png' : 'cc-leopard-512.png' );
+	return get_theme_file_uri( 'assets/images/' . $f );
+}, 20, 2 );
+add_filter( 'site_icon_meta_tags', function () {
+	$u = static function ( $f ) {
+		return esc_url( get_theme_file_uri( 'assets/images/' . $f ) );
+	};
+	return array(
+		'<link rel="icon" href="' . $u( 'cc-leopard-32.png' ) . '" sizes="32x32" type="image/png" />',
+		'<link rel="icon" href="' . $u( 'cc-leopard-192.png' ) . '" sizes="192x192" type="image/png" />',
+		'<link rel="apple-touch-icon" href="' . $u( 'cc-apple-touch-icon.png' ) . '" />',
+		'<meta name="msapplication-TileImage" content="' . $u( 'cc-leopard-512.png' ) . '" />',
+	);
+} );
+
+/**
  * Speed: start downloading the first hero photo straight away on the home page.
  */
 add_action( 'wp_head', function () {
