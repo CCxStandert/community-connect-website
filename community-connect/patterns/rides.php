@@ -99,7 +99,7 @@
 <div class="wp-block-group cc-rides-foot max"><!-- wp:paragraph -->
 <p><strong>No bike?</strong> Ask for one and pick the ride under “Riding an event?” on the request form.</p>
 <!-- /wp:paragraph --><!-- wp:paragraph {"className":"cc-rides-links"} -->
-<p class="cc-rides-links"><a href="https://www.strava.com/clubs/cc_x_standert" target="_blank" rel="noreferrer noopener">Strava club</a><a href="https://www.instagram.com/cc_x_standert/" target="_blank" rel="noreferrer noopener">Instagram</a><a href="/#fleet">Borrow a bike</a></p>
+<p class="cc-rides-links"><a href="https://www.strava.com/clubs/cc_x_standert" target="_blank" rel="noreferrer noopener">Strava club</a><a href="https://www.instagram.com/cc_x_standert/" target="_blank" rel="noreferrer noopener">Instagram</a><a href="/fleet/">Borrow a bike</a></p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:group --></div>
 <!-- /wp:group -->

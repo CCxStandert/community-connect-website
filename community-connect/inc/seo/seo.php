@@ -102,6 +102,18 @@ function cc_seo_description() {
 		$t = get_queried_object();
 		return cc_seo_clip( $t->description ?: $t->name . ' from the Community Connect shop. Everything you spend goes back into the collective.' );
 	}
+	if ( $id && 'cc_bike' === get_post_type( $id ) ) {
+		return cc_seo_clip( get_the_title( $id ) . ': one of our shared Standert bikes in Cape Town. Free to borrow for up to 7 days, no rental fee. Check the dates and send a request.' );
+	}
+	if ( $id && is_page( $id ) && in_array( get_post_field( 'post_name', $id ), array( 'privacy-policy', 'imprint', 'returns', 'terms' ), true ) ) {
+		$legal = array(
+			'privacy-policy' => 'How Community Connect handles your data: what we collect when you borrow a bike, shop or sign up, why, and how to ask us to change or delete it.',
+			'imprint'        => 'Legal details for Community Connect NPC, the Cape Town bicycle collective: who we are and how to reach us.',
+			'returns'        => 'Returns and refunds for Community Connect shop orders: what we take back, how long you have and how to start a return.',
+			'terms'          => 'Terms for buying from the Community Connect shop: who you are buying from, prices, delivery and returns.',
+		);
+		return $legal[ get_post_field( 'post_name', $id ) ];
+	}
 	if ( $id ) {
 		if ( 'product' === get_post_type( $id ) && function_exists( 'wc_get_product' ) && ( $p = wc_get_product( $id ) ) ) {
 			return cc_seo_clip( $p->get_short_description() ?: $p->get_description() );

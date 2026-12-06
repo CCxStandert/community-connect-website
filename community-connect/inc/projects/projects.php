@@ -608,7 +608,7 @@ add_shortcode( 'cc_stories', function () {
 	$hero  = get_theme_file_uri( 'assets/images/stories/desert.webp' );
 	$out   = '<div class="wp-block-group alignfull cc-cover cc-stories-hero" style="background-image:url(\'' . esc_url( $hero ) . '\');background-position:50% 58%;background-size:cover">'
 		. '<p class="is-style-pill-tag">The collective</p><h1 class="wp-block-heading cc-hero-title">Our Stories</h1><p class="cc-l2">One borrowed bike. A lot of stories since.</p><p class="is-style-hand-note">rider to rider x</p></div>'
-		. '<div class="wp-block-group alignfull cc-welcome"><p class="cc-crumb">The collective&nbsp;&nbsp;/&nbsp;&nbsp;<span>Our Stories</span></p><p class="cc-welcome-text">How one borrowed bike turned into a collective, and everything we got up to on the bikes since: races, films, repaints and long rides. <a href="/#fleet">Borrow a bike</a></p></div>';
+		. '<div class="wp-block-group alignfull cc-welcome"><p class="cc-crumb">The collective&nbsp;&nbsp;/&nbsp;&nbsp;<span>Our Stories</span></p><p class="cc-welcome-text">How one borrowed bike turned into a collective, and everything we got up to on the bikes since: races, films, repaints and long rides. <a href="/fleet/">Borrow a bike</a></p></div>';
 	if ( $items ) {
 		$i    = 0;
 		$out .= '<div class="wp-block-group alignfull sect cc-rides-sect cc-stories"><div class="wp-block-group in max"><h2 class="wp-block-heading h">Stories from the collective</h2><p class="sub">Where it started, then the races, films, repaints and rides that followed.</p></div>'
