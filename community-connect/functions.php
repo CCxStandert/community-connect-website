@@ -108,30 +108,8 @@ add_action( 'after_switch_theme', function () {
 	}
 } );
 
-/**
- * Browser icon: the black CC leopard on white, for the tab, bookmarks, phones and /favicon.ico.
- * Overrides whatever site icon is set in the editor so every page agrees.
- * The files keep their names across updates, so the URL carries a version: change CC_ICON_VERSION
- * when the artwork changes, or browsers and Google keep showing the old picture.
- */
-if ( ! defined( 'CC_ICON_VERSION' ) ) {
-	define( 'CC_ICON_VERSION', '4' );
-}
-add_filter( 'get_site_icon_url', function ( $url, $size ) {
-	$f = ( (int) $size > 0 && (int) $size <= 32 ) ? 'cc-leopard-32.png' : ( (int) $size > 0 && (int) $size <= 192 ? 'cc-leopard-192.png' : 'cc-leopard-512.png' );
-	return add_query_arg( 'v', CC_ICON_VERSION, get_theme_file_uri( 'assets/images/' . $f ) );
-}, 20, 2 );
-add_filter( 'site_icon_meta_tags', function () {
-	$u = static function ( $f ) {
-		return esc_url( add_query_arg( 'v', CC_ICON_VERSION, get_theme_file_uri( 'assets/images/' . $f ) ) );
-	};
-	return array(
-		'<link rel="icon" href="' . $u( 'cc-leopard-32.png' ) . '" sizes="32x32" type="image/png" />',
-		'<link rel="icon" href="' . $u( 'cc-leopard-192.png' ) . '" sizes="192x192" type="image/png" />',
-		'<link rel="apple-touch-icon" href="' . $u( 'cc-apple-touch-icon.png' ) . '" />',
-		'<meta name="msapplication-TileImage" content="' . $u( 'cc-leopard-512.png' ) . '" />',
-	);
-} );
+// Browser icon: the site icon set in the editor (the CC bike mark, cc-icon.png). The leopard overrides
+// of 1.21.1-1.21.7 are gone; the leopard files stay in assets/images in case they are wanted again.
 
 /**
  * Speed: start downloading the first hero photo straight away on the home page.
