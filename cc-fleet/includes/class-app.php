@@ -166,7 +166,7 @@ class CC_Fleet_App {
 		$u = wp_get_current_user();
 		self::shell_public( $body, $app ? 'app.js' : '', $app ? array(
 			'rest'     => esc_url_raw( rest_url( self::NS . '/app/' ) ),
-			'shopRest' => esc_url_raw( rest_url( self::NS . '/shop/' ) ),
+			'shopRest' => esc_url_raw( rest_url( CC_Fleet_REST::NS . '/shop/' ) ),
 			'shopUrl'  => CC_Fleet_Workshop::url(),
 			'nonce'    => wp_create_nonce( 'wp_rest' ),
 			'admin'    => esc_url_raw( admin_url() ),
@@ -260,6 +260,7 @@ class CC_Fleet_App {
 			'checked'  => (string) CC_Fleet_Bikes::get( $id, 'dt_checked' ),
 			'wear'     => (string) CC_Fleet_Bikes::get( $id, 'dt_wear' ),
 			'due'      => class_exists( 'CC_Fleet_Care' ) ? CC_Fleet_Care::due( $id ) : array(),
+			'next'     => CC_Fleet_Workshop::needed_for( $id ),
 			'assigned' => $r ? self::first( $r->name ) : '',
 			'edit'     => get_edit_post_link( $id, 'raw' ),
 		);
@@ -328,6 +329,7 @@ class CC_Fleet_App {
 		$from  = CC_Fleet_Import::date( (string) $req->get_param( 'from' ) ) ?: gmdate( 'Y-m-d', strtotime( $today . ' -21 days' ) );
 		$to    = CC_Fleet_Import::date( (string) $req->get_param( 'to' ) ) ?: gmdate( 'Y-m-d', strtotime( $today . ' +75 days' ) );
 
+		CC_Fleet_Workshop::needed_map( true );
 		$bikes = array();
 		foreach ( CC_Fleet_Bikes::all_ids() as $id ) {
 			if ( 'retired' === CC_Fleet_Bikes::get( $id, 'state' ) ) {
@@ -478,7 +480,7 @@ class CC_Fleet_App {
 				break;
 
 			case 'to_shop':
-				$res = CC_Fleet_Workshop::send( $id );
+				$res = CC_Fleet_Workshop::send( $id, '', 0, 0, 0, (string) $req->get_param( 'needed' ) );
 				if ( is_wp_error( $res ) ) {
 					return self::fail( $res->get_error_message() );
 				}
@@ -562,7 +564,8 @@ class CC_Fleet_App {
 			if ( ! is_wp_error( $m ) ) {
 				$maint = (int) $m;
 				CC_Fleet_Records::sync_bike_state( $maint );
-				CC_Fleet_Workshop::send( $maint, 'Check ' . strtolower( $what ) . ( $note ? ': ' . $note : '' ) . ' (from the return check)', 0, 0, (int) $loan->id );
+				CC_Fleet_Workshop::needed_map( true ); // The loan just returned no longer counts; the next booking does.
+				CC_Fleet_Workshop::send( $maint, 'Check ' . strtolower( $what ) . ( $note ? ': ' . $note : '' ) . ' (from the return check)', 0, 0, (int) $loan->id, (string) $req->get_param( 'needed' ) );
 			}
 		}
 		if ( ! $no && $loan->bike_id ) {

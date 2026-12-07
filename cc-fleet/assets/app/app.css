@@ -142,3 +142,11 @@ textarea,select,input[type=text]{width:100%;margin-top:10px;padding:10px 12px;bo
 .ln.wait{opacity:.6}
 .ln.hot .tag.mine{background:var(--ink)}
 .col.none{padding:12px 16px}
+/* Workshop: when a bike is needed next, and the shop's calendar */
+.ln .sub.need{font-weight:600}
+.ln .sub.need.soon{display:inline-block;margin-top:4px;padding:1px 8px;border-radius:6px;background:var(--pink)}
+.bar.need{background:var(--pink)}
+.bar.long{background:var(--sand);border-color:var(--sand);color:var(--mute)}
+.cal tr.jobrow th.bk{background:var(--pink)}
+.col.pink .ln .sub.need.soon{background:var(--ink);color:var(--paper)}
+.ln .tag{display:table}

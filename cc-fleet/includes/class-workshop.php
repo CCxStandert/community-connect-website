@@ -70,6 +70,7 @@ class CC_Fleet_Workshop {
 			final_amount decimal(10,2) NOT NULL DEFAULT 0,
 			work_note text NULL,
 			used_stock text NULL,
+			needed_note varchar(190) NOT NULL DEFAULT '',
 			invoice_no varchar(60) NOT NULL DEFAULT '',
 			expense_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			created_at datetime NOT NULL,
@@ -135,9 +136,110 @@ class CC_Fleet_Workshop {
 		return $j;
 	}
 
-	/** Send a workshop task to the bike shop. */
-	public static function send( $maint_id, $problem = '', $case_id = 0, $rider_pays = 0, $loan_id = 0 ) {
+	/* =========================================================
+	 * When a bike is needed next
+	 * ========================================================= */
+
+	/**
+	 * The next booking on each bike, taken from the loans (dates only, no names): bike id => needed row.
+	 * Approved, held and offered loans count; a booking that should already have started counts as "today".
+	 * The result is kept for the request; pass true to read the loans again.
+	 */
+	public static function needed_map( $fresh = false ) {
+		static $map = null;
+		if ( null !== $map && ! $fresh ) {
+			return $map;
+		}
 		global $wpdb;
+		$today = CC_Fleet_Settings::today();
+		$rows  = $wpdb->get_results( $wpdb->prepare(
+			'SELECT bike_id, start_date FROM ' . CC_Fleet_Loans::table() . " WHERE bike_id > 0 AND status IN ('approved','held','offered') AND end_date >= %s ORDER BY start_date ASC, id ASC",
+			$today
+		) );
+		$map = array();
+		foreach ( $rows as $r ) {
+			$b = (int) $r->bike_id;
+			if ( ! isset( $map[ $b ] ) ) {
+				$map[ $b ] = self::needed_row( $r->start_date < $today ? $today : $r->start_date );
+			}
+		}
+		return $map;
+	}
+
+	/** One bike's "needed next": array( date, days, when ). date is '' when nothing is booked. */
+	public static function needed_for( $bike_id ) {
+		$a = CC_Fleet_Bikes::assignment( $bike_id );
+		if ( $a && $a['since'] <= CC_Fleet_Settings::today() ) {
+			return array( 'date' => '', 'days' => null, 'when' => 'Assigned long-term' );
+		}
+		$map = self::needed_map();
+		return $map[ (int) $bike_id ] ?? array( 'date' => '', 'days' => null, 'when' => 'Not booked yet' );
+	}
+
+	private static function needed_row( $date ) {
+		$days  = max( 0, CC_Fleet_Loans::days_between( CC_Fleet_Settings::today(), $date ) );
+		$nice  = wp_date( 'D j M', strtotime( $date . ' 12:00:00' ) );
+		$rel   = $days < 14 ? 'in ' . $days . ' days' : 'in ' . (int) round( $days / 7 ) . ' weeks';
+		$when  = 0 === $days ? 'Today' : ( 1 === $days ? 'Tomorrow, ' . $nice : $nice . ', ' . $rel );
+		return array( 'date' => $date, 'days' => $days, 'when' => $when );
+	}
+
+	/** "Needed next: Sat 12 Dec, in 5 days · group ride" for emails and messages. */
+	public static function needed_line( $bike_id, $note = '' ) {
+		$n    = self::needed_for( $bike_id );
+		$when = $n['date'] ? $n['when'] : lcfirst( $n['when'] );
+		return 'Needed next: ' . $when . ( $note ? ' · ' . $note : '' );
+	}
+
+	/**
+	 * The calendar the shop sees: every bike's bookings for the coming weeks, dates only (no rider names),
+	 * bikes with an open job first. $jobs are the rows from self::row().
+	 */
+	public static function calendar( array $jobs ) {
+		$today = CC_Fleet_Settings::today();
+		$from  = CC_Fleet_Loans::add_days( $today, -14 );
+		$to    = CC_Fleet_Loans::add_days( $today, 90 );
+		$bars  = array();
+		foreach ( CC_Fleet_Loans::query( array( 'status' => array( 'approved', 'out', 'held', 'offered' ), 'from' => $from, 'to' => $to, 'limit' => 600, 'order' => 'ASC' ) ) as $l ) {
+			if ( $l->bike_id ) {
+				$bars[ (int) $l->bike_id ][] = array( 's' => $l->start_date, 'e' => CC_Fleet_Loans::effective_end( $l ), 'k' => 'out' === $l->status ? 'out' : 'booked' );
+			}
+		}
+		$job = array();
+		foreach ( $jobs as $j ) {
+			if ( in_array( $j['status'], array( 'collected', 'cancelled' ), true ) ) {
+				continue;
+			}
+			$job[ $j['bike'] ] = $j['status'];
+		}
+		$bikes = array();
+		foreach ( CC_Fleet_Bikes::all_ids() as $id ) {
+			if ( 'retired' === CC_Fleet_Bikes::get( $id, 'state' ) ) {
+				continue;
+			}
+			$b = $bars[ $id ] ?? array();
+			$a = CC_Fleet_Bikes::assignment( $id );
+			if ( $a && $a['since'] <= $to ) {
+				$b[] = array( 's' => max( $a['since'], $from ), 'e' => $to, 'k' => 'long' );
+			}
+			$bikes[] = array(
+				'id'    => (int) $id,
+				'cc'    => (string) CC_Fleet_Bikes::get( $id, 'cc_id' ),
+				'model' => trim( CC_Fleet_Bikes::get( $id, 'model' ) . ' ' . CC_Fleet_Bikes::get( $id, 'size' ) ),
+				'job'   => $job[ $id ] ?? '',
+				'bars'  => $b,
+			);
+		}
+		usort( $bikes, function ( $x, $y ) {
+			return ( '' === $x['job'] ) <=> ( '' === $y['job'] ) ?: strnatcasecmp( $x['cc'], $y['cc'] );
+		} );
+		return array( 'from' => $from, 'to' => $to, 'bikes' => $bikes );
+	}
+
+	/** Send a workshop task to the bike shop. $needed_note is the crew's own line on when the bike is needed. */
+	public static function send( $maint_id, $problem = '', $case_id = 0, $rider_pays = 0, $loan_id = 0, $needed_note = '' ) {
+		global $wpdb;
+		$needed_note = mb_substr( sanitize_text_field( (string) $needed_note ), 0, 190 );
 		$m = CC_Fleet_Records::get( 'maintenance', $maint_id );
 		if ( ! $m || ! $m->bike_id || CC_Fleet_Bikes::CPT !== get_post_type( $m->bike_id ) ) {
 			return new WP_Error( 'cc_shop', 'Workshop task not found, or it isn’t for a bike.' );
@@ -149,14 +251,16 @@ class CC_Fleet_Workshop {
 		$now = current_time( 'mysql' );
 		$wpdb->insert( self::table(), array(
 			'maint_id' => (int) $maint_id, 'case_id' => (int) $case_id, 'loan_id' => (int) $loan_id, 'bike_id' => (int) $m->bike_id, 'status' => 'sent',
-			'problem' => $problem ?: (string) $m->description, 'rider_pays' => $rider_pays ? 1 : 0, 'created_at' => $now, 'updated_at' => $now,
+			'problem' => $problem ?: (string) $m->description, 'rider_pays' => $rider_pays ? 1 : 0, 'needed_note' => $needed_note, 'created_at' => $now, 'updated_at' => $now,
 		) );
 		$id = (int) $wpdb->insert_id;
 		CC_Fleet_Records::save( 'maintenance', array( 'technician' => CC_Fleet_Handover::shop_name() ), $maint_id );
 		CC_Fleet_Install::log( 'shop_job', $id, 'sent to the bike shop', CC_Fleet_Bikes::label( $m->bike_id ) );
+		self::needed_map( true );
 		self::email_shop( 'New job: ' . CC_Fleet_Bikes::label( $m->bike_id ), 'A bike is coming in', array(
 			CC_Fleet_Bikes::label( $m->bike_id ) . ' · ' . CC_Fleet_Bikes::get( $m->bike_id, 'model' ) . ' ' . CC_Fleet_Bikes::get( $m->bike_id, 'size' ),
 			wp_strip_all_tags( $problem ?: (string) $m->description ),
+			self::needed_line( $m->bike_id, $needed_note ),
 			'Quotes up to R ' . number_format( self::limit(), 0 ) . ' are approved straight away; above that the crew confirms first.',
 		) );
 		return $id;
@@ -176,8 +280,17 @@ class CC_Fleet_Workshop {
 				if ( 'sent' !== $job->status ) {
 					break;
 				}
-				self::set( $job->id, array( 'status' => 'received' ), 'received at the shop' );
-				return 'Marked as received.';
+				$line = self::needed_line( $job->bike_id, (string) ( $job->needed_note ?? '' ) );
+				self::set( $job->id, array( 'status' => 'received' ), 'received at the shop · ' . $line );
+				return 'Marked as received. ' . $line . '.';
+
+			case 'needed':
+				if ( ! current_user_can( 'manage_cc_fleet' ) || in_array( $job->status, array( 'collected', 'cancelled' ), true ) ) {
+					break;
+				}
+				$n = mb_substr( sanitize_text_field( (string) ( $in['note'] ?? '' ) ), 0, 190 );
+				self::set( $job->id, array( 'needed_note' => $n ), $n ? 'needed-next note: ' . $n : 'needed-next note cleared' );
+				return $n ? 'Note saved. The shop sees it on the job.' : 'Note cleared.';
 
 			case 'quote':
 				if ( ! in_array( $job->status, array( 'sent', 'received', 'quoted' ), true ) ) {
@@ -377,6 +490,7 @@ class CC_Fleet_Workshop {
 		$ty = $ws ? CC_Fleet_Parts::tyres_on( $ws->id ) : null;
 		$ph = CC_Fleet_Bikes::photo_ids( $j->bike_id );
 		$e  = $j->expense_id && class_exists( 'CC_Fleet_Expenses' ) ? CC_Fleet_Expenses::get( $j->expense_id ) : null;
+		$nd = self::needed_for( $j->bike_id );
 		return array(
 			'id'       => (int) $j->id,
 			'status'   => $j->status,
@@ -388,6 +502,7 @@ class CC_Fleet_Workshop {
 			'wheels'   => $ws ? trim( $ws->code . ' ' . $ws->name ) : '',
 			'tyres'    => $ty ? trim( $ty->code . ' ' . $ty->name . ' ' . $ty->size ) : '',
 			'problem'  => (string) $j->problem,
+			'needed'   => array( 'date' => $nd['date'], 'days' => $nd['days'], 'when' => $nd['when'], 'note' => (string) ( $j->needed_note ?? '' ) ),
 			'riders'   => self::riders( $j ),
 			'photos'   => $photos,
 			'quote'    => (float) $j->quote_amount,
@@ -457,11 +572,12 @@ class CC_Fleet_Workshop {
 	}
 
 	public static function api_state() {
+		self::needed_map( true );
 		$jobs = array_map( array( __CLASS__, 'row' ), self::open_jobs() );
 		$stock = array_map( function ( $i ) {
 			return array( 'id' => (int) $i->id, 'name' => $i->name, 'category' => $i->category, 'qty' => (int) $i->quantity, 'level' => CC_Fleet_Records::stock_level( $i ) );
 		}, self::shop_stock() );
-		return rest_ensure_response( array( 'today' => CC_Fleet_Settings::today(), 'jobs' => $jobs, 'limit' => self::limit(), 'stock' => $stock ) );
+		return rest_ensure_response( array( 'today' => CC_Fleet_Settings::today(), 'jobs' => $jobs, 'limit' => self::limit(), 'stock' => $stock, 'cal' => self::calendar( $jobs ) ) );
 	}
 
 	public static function api_action( WP_REST_Request $req ) {
