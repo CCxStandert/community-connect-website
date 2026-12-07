@@ -115,7 +115,7 @@ add_action( 'after_switch_theme', function () {
  * when the artwork changes, or browsers and Google keep showing the old picture.
  */
 if ( ! defined( 'CC_ICON_VERSION' ) ) {
-	define( 'CC_ICON_VERSION', '2' );
+	define( 'CC_ICON_VERSION', '4' );
 }
 add_filter( 'get_site_icon_url', function ( $url, $size ) {
 	$f = ( (int) $size > 0 && (int) $size <= 32 ) ? 'cc-leopard-32.png' : ( (int) $size > 0 && (int) $size <= 192 ? 'cc-leopard-192.png' : 'cc-leopard-512.png' );
