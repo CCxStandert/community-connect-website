@@ -271,17 +271,25 @@ class CC_Fleet_Admin {
 
 	/* ================= Calendar (fleet timeline) ================= */
 
-	public static function page_calendar() {
+	/** $ro: the read-only partner view (no links into edit screens, no “start a loan” days). */
+	public static function page_calendar( $ro = false ) {
+		$ro = true === $ro;
+		$pg = $ro ? 'cc-fleet-view' : 'cc-fleet-calendar';
+		$px = $ro ? array( 'tab' => 'calendar' ) : array();
+		$a  = function ( $url, $title, $label ) use ( $ro ) {
+			return $ro ? '<span title="' . esc_attr( $title ) . '">' . esc_html( $label ) . '</span>' : '<a href="' . esc_url( $url ) . '" title="' . esc_attr( $title ) . '">' . esc_html( $label ) . '</a>';
+		};
 		$start = isset( $_GET['start'] ) && CC_Fleet_Loans::valid_date( sanitize_text_field( wp_unslash( $_GET['start'] ) ) ) ? sanitize_text_field( wp_unslash( $_GET['start'] ) ) : CC_Fleet_Loans::add_days( CC_Fleet_Settings::today(), -3 );
 		$days  = 42;
 		$end   = CC_Fleet_Loans::add_days( $start, $days - 1 );
 		$bikes = CC_Fleet_Bikes::all_ids();
 		$today = CC_Fleet_Settings::today();
-		echo '<div class="wrap cc-wrap"><h1>Fleet calendar</h1>';
-		printf( '<p><a class="button" href="%s">‹ 4 weeks</a> <a class="button" href="%s">Today</a> <a class="button" href="%s">4 weeks ›</a> <span class="cc-muted">Click an empty day to start a loan there.</span></p>',
-			esc_url( self::url( 'cc-fleet-calendar', array( 'start' => CC_Fleet_Loans::add_days( $start, -28 ) ) ) ),
-			esc_url( self::url( 'cc-fleet-calendar' ) ),
-			esc_url( self::url( 'cc-fleet-calendar', array( 'start' => CC_Fleet_Loans::add_days( $start, 28 ) ) ) ) );
+		echo '<div class="wrap cc-wrap">' . ( $ro ? CC_Fleet_Partner::head( 'calendar' ) : '<h1>Fleet calendar</h1>' ); // phpcs:ignore -- escaped inside.
+		printf( '<p><a class="button" href="%s">‹ 4 weeks</a> <a class="button" href="%s">Today</a> <a class="button" href="%s">4 weeks ›</a> <span class="cc-muted">%s</span></p>',
+			esc_url( self::url( $pg, array_merge( $px, array( 'start' => CC_Fleet_Loans::add_days( $start, -28 ) ) ) ) ),
+			esc_url( self::url( $pg, $px ) ),
+			esc_url( self::url( $pg, array_merge( $px, array( 'start' => CC_Fleet_Loans::add_days( $start, 28 ) ) ) ) ),
+			$ro ? 'Read only.' : 'Click an empty day to start a loan there.' );
 		echo '<div class="cc-timeline-wrap"><table class="cc-timeline"><thead><tr><th class="cc-tl-bike">Bike</th>';
 		for ( $i = 0; $i < $days; $i++ ) {
 			$d   = CC_Fleet_Loans::add_days( $start, $i );
@@ -290,13 +298,13 @@ class CC_Fleet_Admin {
 		}
 		echo '</tr></thead><tbody>';
 		if ( class_exists( 'CC_Fleet_Records_Admin' ) ) {
-			echo CC_Fleet_Records_Admin::calendar_events_row( $start, $days ); // phpcs:ignore -- escaped inside.
+			echo CC_Fleet_Records_Admin::calendar_events_row( $start, $days, $ro ); // phpcs:ignore -- escaped inside.
 		}
 		foreach ( $bikes as $bike_id ) {
 			$loans = CC_Fleet_Loans::query( array( 'bike_id' => $bike_id, 'status' => array( 'requested', 'approved', 'out', 'returned', 'held' ), 'from' => $start, 'to' => $end, 'order' => 'ASC', 'limit' => 200 ) );
 			$state = CC_Fleet_Bikes::get( $bike_id, 'state' );
-			printf( '<tr class="%s"><th class="cc-tl-bike"><a href="%s">%s</a>%s</th>', 'active' === $state ? '' : 'is-inactive', esc_url( get_edit_post_link( $bike_id ) ), esc_html( CC_Fleet_Bikes::label( $bike_id ) ),
-				'1' === CC_Fleet_Bikes::get( $bike_id, 'show_on_site' ) ? '' : ' <small>(backend only)</small>' );
+			printf( '<tr class="%s"><th class="cc-tl-bike">%s%s</th>', 'active' === $state ? '' : 'is-inactive', $a( get_edit_post_link( $bike_id ), '', CC_Fleet_Bikes::label( $bike_id ) ),
+				'1' === CC_Fleet_Bikes::get( $bike_id, 'show_on_site' ) ? '' : ' <small>(backend only)</small>' ); // phpcs:ignore -- escaped inside.
 			$asg = CC_Fleet_Bikes::assignment( $bike_id );
 			// Check days: the free day(s) after each loan, when the crew looks the bike over.
 			$buffer = max( 0, (int) CC_Fleet_Settings::get( 'buffer_days' ) );
@@ -338,7 +346,7 @@ class CC_Fleet_Admin {
 						}
 						$run++;
 					}
-					printf( '<td colspan="%d" class="cc-tl-loan cc-tl--assigned"><a href="%s" title="%s">%s</a></td>', $run, esc_url( get_edit_post_link( $bike_id ) ), esc_attr( 'Assigned long-term since ' . $asg['since'] ), esc_html( $asg['name'] . ' · long-term' ) );
+					printf( '<td colspan="%d" class="cc-tl-loan cc-tl--assigned">%s</td>', $run, $a( get_edit_post_link( $bike_id ), 'Assigned long-term since ' . $asg['since'], $asg['name'] . ' · long-term' ) ); // phpcs:ignore -- escaped inside.
 					$i += $run;
 					continue;
 				}
@@ -352,18 +360,22 @@ class CC_Fleet_Admin {
 					if ( $back <= $end && $span > 0 && CC_Fleet_Loans::add_days( $d, $span - 1 ) === $back ) {
 						$ret = sprintf( '<span class="cc-tl-ret" title="%s">↩</span>', esc_attr( ( 'returned' === $hit->status ? 'Returned ' : 'Due back ' ) . wp_date( 'D j M', strtotime( $back . ' 12:00' ) ) ) );
 					}
-					printf( '<td colspan="%d" class="cc-tl-loan cc-tl--%s%s"><a href="%s" title="%s">%s</a>%s</td>', $span, esc_attr( $cls ), $ret ? ' has-ret' : '',
-						esc_url( self::url( 'cc-fleet-loan', array( 'id' => $hit->id ) ) ), esc_attr( $hit->start_date . ' → ' . $hit->end_date . ' · ' . $hit->status . ' · back ' . $back ), esc_html( $r->name ?? '?' ), $ret ); // phpcs:ignore -- $ret escaped above.
+					printf( '<td colspan="%d" class="cc-tl-loan cc-tl--%s%s">%s%s</td>', $span, esc_attr( $cls ), $ret ? ' has-ret' : '',
+						$a( self::url( 'cc-fleet-loan', array( 'id' => $hit->id ) ), $hit->start_date . ' → ' . $hit->end_date . ' · ' . $hit->status . ' · back ' . $back, $r->name ?? '?' ), $ret ); // phpcs:ignore -- escaped above.
 					$i += $span;
 				} elseif ( isset( $checks[ $d ] ) ) {
 					$cl = $checks[ $d ];
 					$cr = CC_Fleet_Riders::get( $cl->rider_id );
-					printf( '<td class="cc-tl-check%s"><a href="%s" title="%s">✓</a></td>', $d === $today ? ' is-today' : '',
-						esc_url( self::url( 'cc-fleet-loan', array( 'id' => $cl->id ) ) ), esc_attr( 'Check day ' . wp_date( 'D j M', strtotime( $d . ' 12:00' ) ) . ': look the bike over after ' . ( $cr->name ?? 'the last rider' ) . '. Not bookable.' ) );
+					printf( '<td class="cc-tl-check%s">%s</td>', $d === $today ? ' is-today' : '',
+						$a( self::url( 'cc-fleet-loan', array( 'id' => $cl->id ) ), 'Check day ' . wp_date( 'D j M', strtotime( $d . ' 12:00' ) ) . ': look the bike over after ' . ( $cr->name ?? 'the last rider' ) . '. Not bookable.', '✓' ) ); // phpcs:ignore -- escaped inside.
 					$i++;
 				} else {
-					printf( '<td class="cc-tl-free%s"><a href="%s" aria-label="New loan %s"></a></td>', $d === $today ? ' is-today' : '',
-						esc_url( self::url( 'cc-fleet-loan', array( 'bike_id' => $bike_id, 'start' => $d ) ) ), esc_attr( $d ) );
+					if ( $ro ) {
+						printf( '<td class="cc-tl-free%s"></td>', $d === $today ? ' is-today' : '' );
+					} else {
+						printf( '<td class="cc-tl-free%s"><a href="%s" aria-label="New loan %s"></a></td>', $d === $today ? ' is-today' : '',
+							esc_url( self::url( 'cc-fleet-loan', array( 'bike_id' => $bike_id, 'start' => $d ) ) ), esc_attr( $d ) );
+					}
 					$i++;
 				}
 			}

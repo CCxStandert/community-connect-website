@@ -588,7 +588,7 @@ class CC_Fleet_Records_Admin {
 	}
 
 	/** One row above the bikes on the fleet calendar. */
-	public static function calendar_events_row( $start, $days ) {
+	public static function calendar_events_row( $start, $days, $ro = false ) {
 		$end    = CC_Fleet_Loans::add_days( $start, $days - 1 );
 		$events = CC_Fleet_Records::query( 'events', array( 'from' => $start, 'to' => $end, 'order' => 'ASC', 'limit' => 100 ) );
 		$html   = '<tr class="cc-tl-events"><th class="cc-tl-bike">Events</th>';
@@ -619,7 +619,9 @@ class CC_Fleet_Records_Admin {
 				}
 				$span  = min( $days - $i, CC_Fleet_Loans::days_between( $d, $stop ) + 1 );
 				$label = $hit->name . ( $also ? ' + ' . implode( ' + ', $also ) : '' );
-				$html .= sprintf( '<td colspan="%d" class="cc-tl-ev cc-badge--ev-%s"><a href="%s" title="%s">%s</a></td>', $span, esc_attr( CC_Fleet_Records::event_status( $hit ) ), esc_url( self::url( 'cc-fleet-record', array( 'kind' => 'events', 'id' => $hit->id ) ) ), esc_attr( $label . ' · ' . $hit->location ), esc_html( $label ) );
+				$html .= $ro
+					? sprintf( '<td colspan="%d" class="cc-tl-ev cc-badge--ev-%s"><span title="%s">%s</span></td>', $span, esc_attr( CC_Fleet_Records::event_status( $hit ) ), esc_attr( $label . ' · ' . $hit->location ), esc_html( $label ) )
+					: sprintf( '<td colspan="%d" class="cc-tl-ev cc-badge--ev-%s"><a href="%s" title="%s">%s</a></td>', $span, esc_attr( CC_Fleet_Records::event_status( $hit ) ), esc_url( self::url( 'cc-fleet-record', array( 'kind' => 'events', 'id' => $hit->id ) ) ), esc_attr( $label . ' · ' . $hit->location ), esc_html( $label ) );
 				$i    += $span;
 			} else {
 				$html .= '<td></td>';

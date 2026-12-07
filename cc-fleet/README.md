@@ -56,6 +56,17 @@ Install an SMTP plugin (e.g. WP Mail SMTP) and send through a real mailbox
 - Fleet grids refresh their status pills from the API after load, so full-page caching is safe.
   Don't cache `/wp-json/cc/v1/*` (responses already send `no-store`).
 
+## 0.37.0: Fleet viewer: read-only look at the fleet manager (for Standert)
+
+- New role **Fleet viewer** (read + `view_cc_fleet` only). Users → Add → role "Fleet viewer", then "Send welcome
+  email" on the Users list (set-password link, valid 24 hours).
+- They land on **Fleet (view only)** with five tabs: Calendar, Bikes (list and full spec per bike), Events,
+  Riders and Stock. Nothing can be edited: every edit screen and save action still demands `manage_cc_fleet`,
+  and the crew app, workshop and wp-admin stay closed.
+- Riders are listed without email, phone, WhatsApp, height, weight or notes (name, Instagram, loans, rating, loan
+  history only). Bikes are shown without the internal notes, sheet status and replace/monitor flags.
+- Administrators and Fleet Managers also get a "Partner view" entry under Fleet Manager, to see what the viewer sees.
+
 ## 0.36.0: The bike shop makes its own login from a link; calendar and "needed next" in the workshop
 
 - **Users** screen → "Bike shop login link" → "Make a link". The link (`/workshop/?join=…`) works once and for

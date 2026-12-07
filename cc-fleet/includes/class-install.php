@@ -227,6 +227,7 @@ class CC_Fleet_Install {
 			}
 		}
 		CC_Fleet_Workshop::add_role(); // Bike shop login; crew can open the workshop view.
+		CC_Fleet_Partner::add_role(); // Fleet viewer: read-only look at the fleet manager.
 	}
 
 	/** One-off: rewrite riders' phone numbers as +<country><number> (South Africa when no code was given). Unreadable ones stay as they were. */
