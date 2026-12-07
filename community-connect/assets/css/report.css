@@ -51,9 +51,10 @@ body.cc-report { margin: 0; background: #F4EEE4; color: #141217; font-family: 'I
 .ph:hover img { transform: scale(1.035); }
 .fx { position: relative; }
 .fx img { position: absolute; inset: 0; height: 100%; }
+/* Phones: only the photos in the 12-column grid change span (the lead photo beside the text has none, so it keeps its own column). */
 @media (max-width: 760px) {
-	.ph { grid-column: span 6 !important; }
-	.ph.w { grid-column: span 12 !important; }
+	.ph[style*="grid-column"] { grid-column: span 6 !important; }
+	.ph.w[style*="grid-column"] { grid-column: span 12 !important; }
 	.fx { aspect-ratio: 3 / 2; }
 }
 
@@ -87,7 +88,17 @@ body.cc-report { margin: 0; background: #F4EEE4; color: #141217; font-family: 'I
 .cc-report-admin span { padding: 0 8px; text-transform: uppercase; color: #5B5560; }
 .cc-report-admin a { padding: 8px 12px; border-radius: 999px; text-decoration: none; }
 .cc-report-admin a[aria-current="page"] { background: #FFB1EC; }
-@media print { .cc-report-admin { display: none; } }
+/* Print and save as PDF: no motion, every section shown, colours kept, the whole letter in the chosen language. */
+@media print {
+	.cc-report-admin, [data-letter-btn], .cc-lang { display: none !important; }
+	body.cc-report { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+	.rv, .gx, .gy, .dt, .pin, .mq { animation: none !important; opacity: 1 !important; transform: none !important; }
+	.route { animation: none !important; stroke-dashoffset: 0 !important; }
+	.drop { display: none !important; }
+	.cc-report [data-letter][hidden] { display: block !important; }
+	.ph img { transform: none !important; }
+	figure, .cc-ig li { break-inside: avoid; }
+}
 
 /* Letter language switch: Deutsch | English. */
 .cc-lang { display: inline-flex; border: 1.5px solid #141217; border-radius: 999px; overflow: hidden; }
