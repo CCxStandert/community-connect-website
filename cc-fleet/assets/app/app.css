@@ -107,7 +107,7 @@ main{max-width:1180px;margin:0 auto}
 .yn button+button{border-left:var(--line)}
 .yn button[aria-pressed=true].y{background:var(--ink);color:var(--paper)}
 .yn button[aria-pressed=true].n{background:var(--pink)}
-textarea,select,input[type=text]{width:100%;margin-top:10px;padding:10px 12px;border:var(--line);border-radius:10px;background:#fff;font:inherit}
+textarea,select,input[type=text],input[type=email]{width:100%;margin-top:10px;padding:10px 12px;border:var(--line);border-radius:10px;background:#fff;font:inherit}
 .stars{display:flex;gap:6px;margin-top:10px}
 .stars button{width:42px;height:42px;border:var(--line);border-radius:50%;background:#fff;cursor:pointer;font-weight:600}
 .stars button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
@@ -150,3 +150,6 @@ textarea,select,input[type=text]{width:100%;margin-top:10px;padding:10px 12px;bo
 .cal tr.jobrow th.bk{background:var(--pink)}
 .col.pink .ln .sub.need.soon{background:var(--ink);color:var(--paper)}
 .ln .tag{display:table}
+
+.cx-blank label.m{display:block;margin-top:14px}
+.cx-blank form .b1{width:100%}

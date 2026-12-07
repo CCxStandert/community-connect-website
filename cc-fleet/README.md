@@ -56,6 +56,16 @@ Install an SMTP plugin (e.g. WP Mail SMTP) and send through a real mailbox
 - Fleet grids refresh their status pills from the API after load, so full-page caching is safe.
   Don't cache `/wp-json/cc/v1/*` (responses already send `no-store`).
 
+## 0.36.0: The bike shop makes its own login from a link; calendar and "needed next" in the workshop
+
+- **Users** screen → "Bike shop login link" → "Make a link". The link (`/workshop/?join=…`) works once and for
+  14 days and is shown once; only its hash is stored. Opening it asks for a name and an email address, makes a
+  user with the **Bike shop** role (read + workshop only: no crew app, no wp-admin beyond its own profile,
+  no admin bar) and sends the person straight to the set-password screen. A confirmation goes to their email,
+  and the crew get a note that the login exists. "Cancel the unused links" revokes every pending link.
+- Workshop: fleet calendar (dates only), "Needed next" on every job and bike, crew note added at check-in
+  (0.35.0).
+
 ## 0.33.2: My rides, the crew app and the workshop tell page caches not to store them (DONOTCACHEPAGE)
 
 ## 0.33.1: The real Community Connect logo in the crew app and the workshop view

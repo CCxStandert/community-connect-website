@@ -44,6 +44,15 @@ class CC_Fleet_Workshop {
 		add_filter( 'user_row_actions', array( __CLASS__, 'row_action' ), 10, 2 );
 		add_action( 'admin_post_cc_fleet_shop_invite', array( __CLASS__, 'handle_invite' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'two_step_notice' ) );
+
+		// A link the shop opens to make its own login; the bike shop role carries nothing but the workshop.
+		add_action( 'admin_notices', array( __CLASS__, 'link_box' ) );
+		add_action( 'admin_post_cc_fleet_shop_link', array( __CLASS__, 'handle_link' ) );
+		add_action( 'admin_post_cc_fleet_shop_link_revoke', array( __CLASS__, 'handle_link_revoke' ) );
+		add_filter( 'show_admin_bar', function ( $show ) {
+			$u = wp_get_current_user();
+			return $u->exists() && self::is_shop( $u ) ? false : $show;
+		}, 30 );
 	}
 
 	/* =========================================================
@@ -532,6 +541,10 @@ class CC_Fleet_Workshop {
 		}
 		nocache_headers();
 		header( 'X-Robots-Tag: noindex, nofollow' );
+		if ( isset( $_GET['join'] ) ) { // phpcs:ignore
+			self::join_page( sanitize_text_field( wp_unslash( $_GET['join'] ) ) ); // phpcs:ignore
+			exit;
+		}
 		if ( ! is_user_logged_in() ) {
 			wp_safe_redirect( wp_login_url( self::url() ) );
 			exit;
@@ -617,6 +630,42 @@ class CC_Fleet_Workshop {
 		return $actions;
 	}
 
+	/**
+	 * The shop's welcome email. $with_key: include a set-password button (a new key replaces any earlier one,
+	 * so the join page leaves it out: it has just sent the person to the set-password screen itself).
+	 */
+	public static function welcome_email( WP_User $user, $with_key = true ) {
+		$buttons = array( array( 'Open the job list', self::url(), ! $with_key ) );
+		$step_1  = 'Log in: you land on your job list.';
+		$small   = 'If you haven’t set a password yet, use “Lost your password?” on the login page.';
+		if ( $with_key ) {
+			$key = get_password_reset_key( $user );
+			if ( is_wp_error( $key ) ) {
+				return false;
+			}
+			$set     = network_site_url( 'wp-login.php?action=rp&key=' . $key . '&login=' . rawurlencode( $user->user_login ), 'login' );
+			$buttons = array( array( 'Set my password', $set, true ), array( 'Open the job list', self::url(), false ) );
+			$step_1  = 'Tap “Set my password” and choose a strong password, then log in: you land on your job list.';
+			$small   = 'The set-password link works for 24 hours. After that, use “Lost your password?” on the login page.';
+		}
+		$sent = CC_Fleet_Emails::send_now( $user->user_email, $with_key ? 'Your Community Connect workshop login' : 'Your Community Connect workshop login is ready', array(
+			'kicker' => 'Bike shop · welcome', 'headline' => 'Welcome, ' . ( get_user_meta( $user->ID, 'cc_shop_joined', true ) ? $user->display_name : strtok( $user->display_name, ' ' ) ) . '.', 'subline' => 'Your Community Connect workshop login is ready.',
+			'preheader' => 'Your login and where to find our bikes’ jobs',
+			'blocks' => array(
+				array( 'p', 'When one of our bikes needs you, it shows up in your job list: what’s wrong, photos from the riders, who rode it (with their WhatsApp, so you can ask what happened), the wheels and tyres on it, and when we need it next. You mark it received, send a quote (up to R ' . number_format( self::limit(), 0 ) . ' is approved straight away), and mark it fixed with the invoice. We get a message when it’s ready to collect.' ),
+				array( 'details', 'Your login', array( array( 'Username', $user->user_login ), array( 'Job list', preg_replace( '#^https?://#', '', self::url() ) ) ) ),
+				array( 'steps', 'Getting started', array( $step_1, class_exists( 'Two_Factor_Core' ) ? 'Set up the two-step login (an authenticator app on your phone) when it asks.' : 'Keep your password to yourself; each person at the shop can have their own login.' ) ),
+				array( 'buttons', $buttons ),
+				array( 'small', $small ),
+			),
+			'footer' => 'crew',
+		), array( 'type' => 'shop_welcome' ) );
+		if ( $sent ) {
+			update_user_meta( $user->ID, 'cc_crew_invited', current_time( 'mysql' ) );
+		}
+		return (bool) $sent;
+	}
+
 	public static function handle_invite() {
 		$id = (int) ( $_GET['user'] ?? 0 ); // phpcs:ignore
 		if ( ! current_user_can( 'create_users' ) ) {
@@ -624,28 +673,187 @@ class CC_Fleet_Workshop {
 		}
 		check_admin_referer( 'cc_fleet_shop_invite_' . $id );
 		$user = get_userdata( $id );
-		$key  = $user && self::is_shop( $user ) ? get_password_reset_key( $user ) : new WP_Error( 'cc', 'Not a bike shop account.' );
-		if ( ! is_wp_error( $key ) ) {
-			$set  = network_site_url( 'wp-login.php?action=rp&key=' . $key . '&login=' . rawurlencode( $user->user_login ), 'login' );
-			$sent = CC_Fleet_Emails::send_now( $user->user_email, 'Your Community Connect workshop login', array(
-				'kicker' => 'Bike shop · welcome', 'headline' => 'Welcome, ' . strtok( $user->display_name, ' ' ) . '.', 'subline' => 'Your Community Connect workshop login is ready.',
-				'preheader' => 'Set your password and see our bikes’ jobs',
-				'blocks' => array(
-					array( 'p', 'When one of our bikes needs you, it shows up in your job list: what’s wrong, photos from the riders, who rode it (with their WhatsApp, so you can ask what happened), the wheels and tyres on it. You mark it received, send a quote (up to R ' . number_format( self::limit(), 0 ) . ' is approved straight away), and mark it fixed with the invoice. We get a message when it’s ready to collect.' ),
-					array( 'details', 'Your login', array( array( 'Username', $user->user_login ), array( 'Job list', preg_replace( '#^https?://#', '', self::url() ) ) ) ),
-					array( 'steps', 'Getting started', array( 'Tap “Set my password” and choose a strong password.', 'Log in: you land on your job list.', class_exists( 'Two_Factor_Core' ) ? 'Set up the two-step login (an authenticator app on your phone) when it asks.' : 'Keep your password to yourself; each person at the shop can have their own login.' ) ),
-					array( 'buttons', array( array( 'Set my password', $set, true ), array( 'Open the job list', self::url(), false ) ) ),
-					array( 'small', 'The set-password link works for 24 hours. After that, use “Lost your password?” on the login page.' ),
-				),
-				'footer' => 'crew',
-			), array( 'type' => 'shop_welcome' ) );
-			if ( $sent ) {
-				update_user_meta( $user->ID, 'cc_crew_invited', current_time( 'mysql' ) );
-			}
-			$key = $sent ? true : new WP_Error( 'cc_mail', 'The email didn’t go out. Check WP Mail SMTP.' );
+		$ok   = $user && self::is_shop( $user ) ? self::welcome_email( $user ) : new WP_Error( 'cc', 'Not a bike shop account.' );
+		if ( false === $ok ) {
+			$ok = new WP_Error( 'cc_mail', 'The email didn’t go out. Check WP Mail SMTP.' );
 		}
-		set_transient( 'cc_fleet_crew_notice_' . get_current_user_id(), is_wp_error( $key ) ? array( 'error', $key->get_error_message() ) : array( 'success', 'Welcome email sent to ' . $user->user_email . '.' ), 60 );
+		set_transient( 'cc_fleet_crew_notice_' . get_current_user_id(), is_wp_error( $ok ) ? array( 'error', $ok->get_error_message() ) : array( 'success', 'Welcome email sent to ' . $user->user_email . '.' ), 60 );
 		wp_safe_redirect( wp_get_referer() ?: admin_url( 'users.php' ) );
+		exit;
+	}
+
+	/* =========================================================
+	 * The shop's login link: one link, one login. Opening it asks for an email address, makes the
+	 * "Bike shop" user and sends the person straight to the set-password screen.
+	 * ========================================================= */
+
+	const INVITES = 'cc_fleet_shop_invites';
+
+	/** Pending links, keyed by the sha256 of the token (the token itself is never stored). */
+	private static function invites() {
+		$all = get_option( self::INVITES, array() );
+		$all = is_array( $all ) ? $all : array();
+		foreach ( $all as $h => $i ) {
+			if ( empty( $i['exp'] ) || $i['exp'] < time() ) {
+				unset( $all[ $h ] );
+			}
+		}
+		return $all;
+	}
+
+	public static function make_link( $name ) {
+		$token = bin2hex( random_bytes( 16 ) );
+		$all   = self::invites();
+		$all[ hash( 'sha256', $token ) ] = array( 'name' => $name, 'exp' => time() + 14 * DAY_IN_SECONDS, 'by' => get_current_user_id() );
+		update_option( self::INVITES, $all, false );
+		return add_query_arg( 'join', $token, self::url() );
+	}
+
+	private static function find_invite( $token ) {
+		$all = self::invites();
+		$h   = hash( 'sha256', (string) $token );
+		return $token && isset( $all[ $h ] ) ? array( $h, $all[ $h ] ) : null;
+	}
+
+	private static function join_shell( $inner ) {
+		CC_Fleet_App::shell_public( '<div class="cx-blank">' . $inner . '</div>', '', array(), 'CC Workshop' );
+	}
+
+	public static function join_page( $token ) {
+		$u = wp_get_current_user();
+		if ( $u->exists() ) {
+			if ( self::is_shop( $u ) ) {
+				wp_safe_redirect( self::url() );
+				exit;
+			}
+			self::join_shell( '<p class="m">[Already logged in]</p><h1>Hold on.</h1><p>You are logged in here as ' . esc_html( $u->display_name ) . '. Open this link in a private window (or log out first), so the bike shop gets its own login.</p>' );
+			return;
+		}
+		// A little brake on guessing.
+		$ip    = md5( (string) ( $_SERVER['REMOTE_ADDR'] ?? '' ) ); // phpcs:ignore
+		$tries = (int) get_transient( 'cc_shop_join_' . $ip );
+		$inv   = $tries < 12 ? self::find_invite( $token ) : null;
+		if ( ! $inv ) {
+			set_transient( 'cc_shop_join_' . $ip, $tries + 1, HOUR_IN_SECONDS );
+			status_header( 404 );
+			self::join_shell( '<p class="m">[Link not working]</p><h1>This link has been used or has expired.</h1><p>Ask Community Connect for a new one. If you already made your login, <a href="' . esc_url( wp_login_url( self::url() ) ) . '">log in here</a>.</p>' );
+			return;
+		}
+		$name  = $inv[1]['name'];
+		$error = '';
+		$email = '';
+		if ( 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) { // phpcs:ignore
+			$email = sanitize_email( wp_unslash( $_POST['email'] ?? '' ) ); // phpcs:ignore
+			$given = trim( sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) ) ); // phpcs:ignore
+			if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_n'] ?? '' ) ), 'cc_shop_join' ) ) { // phpcs:ignore
+				$error = 'That page timed out. Please try again.';
+			} elseif ( ! is_email( $email ) ) {
+				$error = 'Please enter an email address we can reach you on.';
+			} elseif ( email_exists( $email ) ) {
+				$error = 'That email address already has a login. Use “Lost your password?” on the <a href="' . esc_url( wp_login_url( self::url() ) ) . '">login page</a>, or try another address.';
+			} else {
+				$name = '' !== $given ? $given : $name;
+				$user = self::create_shop_user( $name, $email );
+				if ( is_wp_error( $user ) ) {
+					$error = esc_html( $user->get_error_message() );
+				} else {
+					$all = self::invites();
+					unset( $all[ $inv[0] ] );
+					update_option( self::INVITES, $all, false );
+					self::welcome_email( $user, false );
+					self::tell_crew( $user );
+					$key = get_password_reset_key( $user );
+					wp_safe_redirect( is_wp_error( $key ) ? wp_login_url( self::url() ) : network_site_url( 'wp-login.php?action=rp&key=' . $key . '&login=' . rawurlencode( $user->user_login ), 'login' ) );
+					exit;
+				}
+			}
+		}
+		self::join_shell(
+			'<p class="m">[Community Connect · bike shop]</p><h1>Your workshop login.</h1>'
+			. '<p>Welcome. This makes the login for <b>' . esc_html( $name ) . '</b>: you see the bikes that need you, send quotes and mark jobs fixed. Nothing else on the site. It takes a minute: your email address, then a password of your choice.</p>'
+			. ( $error ? '<p class="note">' . $error . '</p>' : '' )
+			. '<form method="post" action="' . esc_url( add_query_arg( 'join', $token, self::url() ) ) . '">'
+			. '<input type="hidden" name="_n" value="' . esc_attr( wp_create_nonce( 'cc_shop_join' ) ) . '">'
+			. '<label class="m" for="cj-name">Name on the login</label><input type="text" id="cj-name" name="name" value="' . esc_attr( $name ) . '" autocomplete="organization" required>'
+			. '<label class="m" for="cj-email">Email address</label><input type="email" id="cj-email" name="email" value="' . esc_attr( $email ) . '" autocomplete="email" inputmode="email" required>'
+			. '<p style="margin-top:16px"><button class="b1" type="submit">Create our login</button></p></form>'
+			. '<p class="mute">Job emails (a bike is on its way, a quote was approved) go to this address. Each person at the shop can have their own login: just ask us for another link.</p>'
+		);
+	}
+
+	/** A user whose only right is the workshop: the "Bike shop" role (read + cc_workshop), nothing else. */
+	private static function create_shop_user( $name, $email ) {
+		$base  = sanitize_user( strtolower( preg_replace( '/[^a-z0-9]+/i', '', $name ) ), true ) ?: 'bikeshop';
+		$login = $base;
+		for ( $i = 2; username_exists( $login ); $i++ ) {
+			$login = $base . $i;
+		}
+		$id = wp_insert_user( array(
+			'user_login'   => $login,
+			'user_email'   => $email,
+			'user_pass'    => wp_generate_password( 32 ),
+			'display_name' => $name,
+			'nickname'     => $name,
+			'first_name'   => $name,
+			'role'         => self::ROLE,
+		) );
+		if ( is_wp_error( $id ) ) {
+			return $id;
+		}
+		update_user_meta( $id, 'cc_shop_joined', current_time( 'mysql' ) );
+		CC_Fleet_Install::log( 'user', $id, 'bike shop login made from link', $email );
+		return get_userdata( $id );
+	}
+
+	private static function tell_crew( WP_User $user ) {
+		CC_Fleet_Emails::wl_crew_note(
+			$user->display_name . ' made their workshop login',
+			$user->display_name . ' now has a login',
+			array( 'They opened the link and set up the account with ' . $user->user_email . '. Job emails go to that address.', 'Username: ' . $user->user_login ),
+			admin_url( 'users.php?s=' . rawurlencode( $user->user_login ) ),
+			'See the user'
+		);
+	}
+
+	public static function link_box() {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || 'users' !== $screen->id || ! current_user_can( 'create_users' ) ) {
+			return;
+		}
+		$fresh   = get_transient( 'cc_fleet_shop_link_' . get_current_user_id() );
+		$pending = count( self::invites() );
+		echo '<div class="notice notice-info" style="padding:12px 16px"><p style="margin-top:0"><strong>Bike shop login link.</strong> Make a link, send it to the shop, and they create their own “Bike shop” login (workshop only, nothing else). Each link works once and for 14 days.</p>';
+		if ( $fresh ) {
+			delete_transient( 'cc_fleet_shop_link_' . get_current_user_id() );
+			echo '<p><input type="text" readonly id="cc-shop-link" class="large-text" style="max-width:640px" value="' . esc_attr( $fresh ) . '" onfocus="this.select()"> <button type="button" class="button" onclick="var i=document.getElementById(\'cc-shop-link\');i.select();navigator.clipboard&&navigator.clipboard.writeText(i.value);this.textContent=\'Copied\'">Copy</button></p><p class="description">Shown once. Anyone with this link can make the shop login, so send it only to the shop.</p>';
+		}
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">';
+		wp_nonce_field( 'cc_fleet_shop_link' );
+		echo '<input type="hidden" name="action" value="cc_fleet_shop_link"><label>Name on the login <input type="text" name="name" value="Woodstock Cycle Works" class="regular-text"></label> <button class="button button-primary">Make a link</button>';
+		if ( $pending ) {
+			echo ' <a class="button-link button-link-delete" href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=cc_fleet_shop_link_revoke' ), 'cc_fleet_shop_link_revoke' ) ) . '">Cancel the ' . (int) $pending . ' unused link' . ( 1 === $pending ? '' : 's' ) . '</a>';
+		}
+		echo '</form></div>';
+	}
+
+	public static function handle_link() {
+		if ( ! current_user_can( 'create_users' ) ) {
+			wp_die( 'Not allowed.', 403 );
+		}
+		check_admin_referer( 'cc_fleet_shop_link' );
+		$name = trim( sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) ) ); // phpcs:ignore
+		set_transient( 'cc_fleet_shop_link_' . get_current_user_id(), self::make_link( '' !== $name ? $name : 'Woodstock Cycle Works' ), 10 * MINUTE_IN_SECONDS );
+		wp_safe_redirect( admin_url( 'users.php' ) );
+		exit;
+	}
+
+	public static function handle_link_revoke() {
+		if ( ! current_user_can( 'create_users' ) ) {
+			wp_die( 'Not allowed.', 403 );
+		}
+		check_admin_referer( 'cc_fleet_shop_link_revoke' );
+		delete_option( self::INVITES );
+		wp_safe_redirect( admin_url( 'users.php' ) );
 		exit;
 	}
 
