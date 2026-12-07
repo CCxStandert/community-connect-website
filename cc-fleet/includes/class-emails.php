@@ -397,6 +397,37 @@ class CC_Fleet_Emails {
 	}
 
 	/**
+	 * Overdue: the bike was due back and hasn't come. The crew sends this by hand from the Overdue list
+	 * ("Email: bike overdue"); nothing sends it automatically.
+	 */
+	public static function build_overdue( $loan ) {
+		$rider = CC_Fleet_Riders::get( $loan->rider_id );
+		if ( ! $rider || ! $rider->email ) {
+			return null;
+		}
+		$next = $loan->bike_id ? self::next_loan( $loan ) : null;
+		$nr   = $next ? CC_Fleet_Riders::get( $next->rider_id ) : null;
+		$wa   = CC_Fleet_Phone::clean( (string) CC_Fleet_Settings::get( 'whatsapp_number' ) );
+		$cc   = self::bike_short( $loan ) ?: 'The bike';
+		return array(
+			'to'      => $rider->email,
+			'subject' => $cc . ' was due back ' . self::nice_date( $loan->end_date ),
+			'msg'     => self::msg_overdue( array(
+				'name' => self::first_name( $rider->name ), 'bike' => self::bike_name( $loan ), 'cc' => $cc, 'due' => self::nice_date( $loan->end_date ),
+				'next' => $nr ? self::first_name( $nr->name ) : '', 'next_from' => $next ? self::short_date( $next->start_date ) : '',
+				'whatsapp' => $wa ? CC_Fleet_Phone::wa_link( $wa, sprintf( 'Hi Community Connect, it’s %s. About returning %s:', self::first_name( $rider->name ), self::bike_name( $loan ) ) ) : '',
+				'mail' => self::crew_mailto( 'Returning ' . self::bike_name( $loan ) ),
+			) ),
+		);
+	}
+
+	/** @return bool|string true when sent, 'held' when it waits for the crew's check, false when it couldn't go. */
+	public static function overdue_notice( $loan ) {
+		$b = self::build_overdue( $loan );
+		return $b ? self::send( $b['to'], $b['subject'], $b['msg'], array( 'type' => 'overdue', 'loan' => $loan ) ) : false;
+	}
+
+	/**
 	 * Morning check for the crew, the day before return reminders go out: who hands over to whom,
 	 * where and when, so it can be agreed with both riders before the reminder repeats it.
 	 */
@@ -939,6 +970,23 @@ class CC_Fleet_Emails {
 		) + self::rider_sign();
 	}
 
+	public static function msg_overdue( $f ) {
+		$wait = $f['next']
+			? $f['next'] . ' has it booked' . ( ! empty( $f['next_from'] ) ? ' from ' . $f['next_from'] : '' ) . ' and is waiting for it.'
+			: 'Other riders are waiting for a bike.';
+		return array(
+			'kicker' => 'Bike overdue', 'headline' => 'It was due back.', 'subline' => $f['bike'] . ' · due ' . $f['due'],
+			'preheader' => $f['cc'] . ' was due back on ' . $f['due'] . '. Please get in touch.',
+			'blocks' => array(
+				array( 'p', "Hi {$f['name']},\n\n{$f['cc']} was due back on {$f['due']} and it hasn’t come back yet.\n\n{$wait} Keeping a bike past its return date isn’t fair to the next rider.\n\nPlease get in touch with us today so we can arrange the handover." ),
+				array( 'buttons', array_values( array_filter( array(
+					! empty( $f['whatsapp'] ) ? array( 'Message us on WhatsApp', $f['whatsapp'], true ) : null,
+					array( 'Email us', $f['mail'], empty( $f['whatsapp'] ) ),
+				) ) ) ),
+			),
+		) + self::rider_sign();
+	}
+
 	public static function msg_declined( $f ) {
 		$why    = ! empty( $f['busy'] ) ? ( $f['cc'] ?: 'That bike' ) . ' is already out for ' . $f['dates'] . '.' : 'We can’t make ' . $f['dates'] . ' work this time.';
 		$blocks = array( array( 'p', "Hi {$f['name']},\n\n" . $why . ( $f['free'] ? ' These bikes are free for your dates:' : ' Reply to this email and we’ll look for another bike or other dates with you.' ) ) );
@@ -1158,6 +1206,7 @@ class CC_Fleet_Emails {
 			'Rider · request received' => array( 'We got your bike request', self::msg_received( array( 'name' => 'Naledi', 'bike' => 'Any bike in size 58', 'dates' => 'Sat 5 Dec → Mon 7 Dec 2026', 'plan' => 'Overnighter to Greyton', 'whatsapp' => CC_Fleet_Settings::get( 'whatsapp_number' ) ? CC_Fleet_Phone::wa_link( CC_Fleet_Settings::get( 'whatsapp_number' ), 'Hi' ) : '' ) ) ),
 			'Rider · confirmed'        => array( "You're on — bike confirmed", self::msg_confirmed( array( 'name' => 'Naledi', 'bike' => 'Erdgeschoss 58 · Mos Def', 'dates' => 'Sat 5 Dec → Mon 7 Dec 2026', 'from' => 'Thandi, Fri 4 Dec', 'from_first' => 'Thandi', 'return' => 'Mon 7 Dec 2026', 'photo' => '', 'calendar' => $cal, 'bike_url' => self::fleet_url(), 'cancel' => home_url( '/' ), 'agreement' => CC_Fleet_Landing::agreement_url() ?: home_url( '/' ), 'handoff_notes' => CC_Fleet_Settings::get( 'handoff_notes' ) ?: '[Handoff note from Settings, e.g. “Pedals: bring your own.”]', 'pressure' => 'Front 32 psi (2.2 bar) · Rear 34 psi (2.3 bar)', 'pressure_note' => 'Starting point for 68 kg on 45 mm tubeless tyres, mixed gravel. Loose or rough: 2–3 psi lower. Mostly tar: 3–5 psi higher. Check before every ride.' ) ) ),
 			'Rider · return reminder'  => array( 'Bike due back Mon 7 Dec 2026', self::msg_reminder( array( 'name' => 'Naledi', 'bike' => 'Erdgeschoss 58 · Mos Def', 'cc' => 'Erdgeschoss 58', 'due' => 'Mon 7 Dec 2026', 'when' => 'tomorrow', 'next' => 'Sipho', 'dropoff' => CC_Fleet_Settings::get( 'dropoff_place' ), 'report' => self::crew_mailto( 'Problem' ), 'extend' => self::crew_mailto( 'One more day' ) ) ) ),
+			'Rider · bike overdue'     => array( 'Erdgeschoss 58 was due back Mon 7 Dec 2026', self::msg_overdue( array( 'name' => 'Naledi', 'bike' => 'Erdgeschoss 58 · Mos Def', 'cc' => 'Erdgeschoss 58', 'due' => 'Mon 7 Dec 2026', 'next' => 'Sipho', 'next_from' => 'Wed 9 Dec', 'whatsapp' => CC_Fleet_Settings::get( 'whatsapp_number' ) ? CC_Fleet_Phone::wa_link( CC_Fleet_Settings::get( 'whatsapp_number' ), 'Hi' ) : '', 'mail' => self::crew_mailto( 'Returning the bike' ) ) ) ),
 			'Rider · not this time'    => array( 'About your bike request', self::msg_declined( array( 'name' => 'Naledi', 'bike' => 'Kettensäge 56 · Team', 'cc' => 'Kettensäge 56', 'dates' => 'Sat 5 Dec → Mon 7 Dec 2026', 'free' => array( array( 'Erdgeschoss 56 · Pang! Pink', self::fleet_url() ), array( 'Kettensäge 54 · Give ’em hell caramel', self::fleet_url() ) ), 'busy' => true, 'later' => 'Thu 10 Dec', 'later_url' => self::fleet_url() ) ) ),
 			'Crew · new request'       => array( 'New bike request: size 58', self::msg_crew_request( array( 'name' => 'Naledi Khumalo', 'height' => 176, 'email' => 'naledi@example.org', 'phone' => '+27 82 000 0000', 'instagram' => 'naledi.rides', 'wa' => 'https://wa.me/27820000000', 'wa_status' => '', 'bike' => 'Any bike in size 58', 'any' => true, 'size' => '58', 'dates' => 'Sat 5 Dec → Mon 7 Dec 2026', 'plan' => 'Overnighter to Greyton', 'history' => '3 loans before', 'free' => array( 'CC-08 Erdgeschoss 58', 'CC-13 Kettensäge 58' ), 'clashes' => 0, 'link' => admin_url( 'admin.php?page=cc-fleet' ) ) ) ),
 			'Rider · new dates'        => array( 'New dates for your bike: Sat 5 Dec → Wed 9 Dec 2026', self::msg_dates( array( 'name' => 'Naledi', 'bike' => 'Erdgeschoss 58 · Mos Def', 'old' => 'Sat 5 Dec → Mon 7 Dec 2026', 'new' => 'Sat 5 Dec → Wed 9 Dec 2026', 'longer' => true, 'note' => 'Two more days for the Baviaans detour', 'calendar' => 'https://calendar.google.com/calendar/render?action=TEMPLATE' ) ) ),

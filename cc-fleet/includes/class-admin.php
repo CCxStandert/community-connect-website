@@ -17,7 +17,7 @@ class CC_Fleet_Admin {
 		add_action( 'admin_head', function () {
 			echo '<style>#adminmenu a[href$="page=cc-fleet-loan"],#adminmenu a[href$="page=cc-fleet-record"]{display:none}</style>';
 		} );
-		foreach ( array( 'loan_save', 'loan_status', 'loan_delete', 'loan_dates', 'rider_save', 'import', 'settings_save', 'run_daily', 'email_preview', 'loan_handoff' ) as $a ) {
+		foreach ( array( 'loan_save', 'loan_status', 'loan_delete', 'loan_dates', 'rider_save', 'import', 'settings_save', 'run_daily', 'email_preview', 'loan_handoff', 'loan_overdue' ) as $a ) {
 			add_action( 'admin_post_cc_fleet_' . $a, array( __CLASS__, 'handle_' . $a ) );
 		}
 	}
@@ -129,7 +129,24 @@ class CC_Fleet_Admin {
 			$attrs = 'returned' === $to && class_exists( 'CC_Fleet_Returns' ) ? CC_Fleet_Returns::button_attrs( $loan ) : ''; // Opens the return check-in.
 			$html .= sprintf( '<a class="%s" href="%s"%s>%s</a> ', $class, esc_url( $url ), $attrs, esc_html( $labels[ $to ] ?? $to ) );
 		}
+		// Overdue: one click emails the rider that the bike was due back and asks them to get in touch.
+		if ( CC_Fleet_Loans::is_overdue( $loan ) ) {
+			$rider = CC_Fleet_Riders::get( $loan->rider_id );
+			if ( $rider && $rider->email ) {
+				$last  = self::overdue_mailed( $loan->id );
+				$html .= sprintf( '<a class="button" href="%s">%s</a> ', esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=cc_fleet_loan_overdue&id=' . $loan->id ), 'cc_fleet_loan_overdue_' . $loan->id ) ), $last ? 'Email again: bike overdue' : 'Email: bike overdue' );
+				if ( $last ) {
+					$html .= '<br><small class="cc-muted">Overdue email sent ' . esc_html( CC_Fleet_Emails::nice_date( substr( $last, 0, 10 ) ) ) . '</small>';
+				}
+			}
+		}
 		return $html;
+	}
+
+	/** When the "bike overdue" email last went to this loan's rider (mysql datetime), or ''. */
+	private static function overdue_mailed( $loan_id ) {
+		global $wpdb;
+		return (string) $wpdb->get_var( $wpdb->prepare( 'SELECT created_at FROM ' . CC_Fleet_Install::table( 'log' ) . " WHERE object_type = 'loan' AND object_id = %d AND action = 'email sent' AND message = 'overdue' ORDER BY id DESC LIMIT 1", $loan_id ) );
 	}
 
 	/**
@@ -701,6 +718,25 @@ class CC_Fleet_Admin {
 		self::back( self::url( 'cc-fleet-loan', array( 'id' => $id ) ), 'Loan saved.' );
 	}
 
+	/** Overdue list → "Email: bike overdue": tells the rider the bike was due back and asks them to get in touch. */
+	public static function handle_loan_overdue() {
+		$id = (int) ( $_GET['id'] ?? 0 );
+		self::guard( 'cc_fleet_loan_overdue_' . $id );
+		$ref  = wp_get_referer() ?: self::url( 'cc-fleet-loans' );
+		$loan = CC_Fleet_Loans::get( $id );
+		if ( ! $loan || ! CC_Fleet_Loans::is_overdue( $loan ) ) {
+			self::back( $ref, 'This loan isn’t overdue (any more), so no email was sent.', 'error' );
+		}
+		$sent = CC_Fleet_Emails::overdue_notice( $loan );
+		if ( ! $sent ) {
+			self::back( $ref, 'The email didn’t go out. Check that the rider has an email address and the mail settings (WP Mail SMTP).', 'error' );
+		}
+		if ( true === $sent ) {
+			CC_Fleet_Install::log( 'loan', $id, 'email sent', 'overdue' );
+		}
+		self::back( $ref, 'Overdue notice. The rider was emailed.' );
+	}
+
 	public static function handle_loan_status() {
 		$id = (int) ( $_GET['id'] ?? 0 );
 		self::guard( 'cc_fleet_loan_status_' . $id );
@@ -728,6 +764,9 @@ class CC_Fleet_Admin {
 			self::back( $ref, $msg, 'error' );
 		}
 		$to = sanitize_key( $_GET['to'] ?? '' );
+		if ( $loan && 'out' === $loan->status && 'approved' === $to ) {
+			self::back( $ref, 'Loan set back to booked. No email was sent.' ); // Undoing a handover never emails the rider.
+		}
 		self::back( $ref, 'waiting' === $to ? 'On the waiting list. The rider was emailed.' : 'Loan updated' . ( in_array( $to, array( 'approved', 'declined', 'cancelled', 'returned' ), true ) ? ' and the rider was emailed.' : '.' ) );
 	}
 

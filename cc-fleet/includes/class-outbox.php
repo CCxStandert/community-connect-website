@@ -17,10 +17,10 @@ class CC_Fleet_Outbox {
 
 	// Waiting list: the crew checks an offer they make and a request they move to the list.
 	// Offers that move on by themselves, and answers to the rider's own clicks, go straight out.
-	const REVIEW_TYPES = array( 'approved', 'declined', 'cancelled', 'returned', 'dates_changed', 'wl_offer', 'wl_joined', 'handoff_check' );
+	const REVIEW_TYPES = array( 'approved', 'declined', 'cancelled', 'returned', 'dates_changed', 'wl_offer', 'wl_joined', 'handoff_check', 'overdue' );
 	const LABELS       = array(
 		'approved' => 'Confirmation', 'declined' => 'Not this time', 'cancelled' => 'Cancelled', 'returned' => 'Thanks for returning',
-		'dates_changed' => 'New dates', 'reminder' => 'Return reminder', 'wl_offer' => 'Waiting list offer', 'handoff_check' => 'Keep it until the next rider?', 'wl_joined' => 'On the waiting list',
+		'dates_changed' => 'New dates', 'reminder' => 'Return reminder', 'wl_offer' => 'Waiting list offer', 'handoff_check' => 'Keep it until the next rider?', 'wl_joined' => 'On the waiting list', 'overdue' => 'Bike overdue',
 	);
 
 	public static function init() {

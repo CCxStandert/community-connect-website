@@ -56,6 +56,17 @@ Install an SMTP plugin (e.g. WP Mail SMTP) and send through a real mailbox
 - Fleet grids refresh their status pills from the API after load, so full-page caching is safe.
   Don't cache `/wp-json/cc/v1/*` (responses already send `no-store`).
 
+## 0.38.0: "Bike overdue" email to the rider
+
+- Overdue loans (dashboard and Loans → Overdue) have a new button, **Email: bike overdue**. It tells the rider
+  the bike was due back, that keeping it isn't fair to the next rider (named, with their start date, when there
+  is one), and asks them to get in touch today to arrange the handover. Buttons: WhatsApp (when the crew number
+  is set) and email.
+- With "Review rider emails" on, the email opens for a check first, like the other rider emails. Otherwise it
+  goes straight out. The row then shows when it was sent, and the button reads "Email again".
+- Nothing sends this by itself: the daily job still only tells the crew about overdue bikes.
+- Fix: "Not handed over yet" said "the rider was emailed". It never emails; the notice now says so.
+
 ## 0.37.0: Fleet viewer: read-only look at the fleet manager (for Standert)
 
 - New role **Fleet viewer** (read + `view_cc_fleet` only). Users → Add → role "Fleet viewer", then "Send welcome
