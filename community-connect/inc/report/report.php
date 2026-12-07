@@ -186,7 +186,7 @@ function cc_report_head( $title, $script = true ) {
 	echo '<meta property="og:description" content="Community Connect × Standert. Private report, password needed.">' . "\n";
 	echo '<meta property="og:image" content="' . esc_url( $share ) . '">' . "\n" . '<meta property="og:image:width" content="1200">' . "\n" . '<meta property="og:image:height" content="630">' . "\n";
 	echo '<meta name="twitter:card" content="summary_large_image">' . "\n" . '<meta name="twitter:image" content="' . esc_url( $share ) . '">' . "\n";
-	echo '<link rel="apple-touch-icon" href="' . esc_url( get_theme_file_uri( 'assets/images/cc-apple-touch-icon.png' ) ) . "\">\n";
+	echo '<link rel="apple-touch-icon" href="' . esc_url( add_query_arg( 'v', CC_ICON_VERSION, get_theme_file_uri( 'assets/images/cc-apple-touch-icon.png' ) ) ) . "\">\n";
 	if ( $icon ) {
 		echo '<link rel="icon" href="' . esc_url( $icon ) . "\">\n";
 	}
