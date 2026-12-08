@@ -50,10 +50,13 @@
 
 <!-- wp:details {"anchor":"ag-why-we-do-this"} -->
 <details class="wp-block-details" id="ag-why-we-do-this"><summary>Why Community Connect?</summary><!-- wp:paragraph -->
-<p>Community Connect is a non-profit bicycle collective based in Cape Town. In association with Standert we keep a small fleet of premium gravel and road bikes <strong>for anyone to borrow.</strong> You don’t have to be fast or famous or know the right people. The idea is simple: <strong>share the joy of riding great bikes and meet great people while doing it.</strong></p>
+<p>Community Connect is a non-profit bicycle collective based in Cape Town. With support from Standert, we keep a small fleet of premium gravel and road bikes <strong>for anyone to borrow, free.</strong> You don’t have to be fast or famous or know the right people, and you definitely don’t need a bike that costs as much as a car. The idea is simple: <strong>share the joy of riding great bikes and meet great people while doing it.</strong></p>
 <!-- /wp:paragraph -->
 <!-- wp:paragraph -->
-<p>We try our best to always have bikes available: more bums on seats means more people riding and a growing community.</p>
+<p>Everyone’s welcome. When bikes are in demand, locals and first-timers get first dibs, because they’re the people who usually get priced out of this sport.</p>
+<!-- /wp:paragraph -->
+<!-- wp:paragraph -->
+<p>We try our best to always have bikes available: more bums on seats means more people riding and a growing community. Some riders who started out borrowing a bike now work in the industry or help run the collective. That’s the whole point.</p>
 <!-- /wp:paragraph --></details>
 <!-- /wp:details --><!-- wp:details {"anchor":"ag-before-you-ride"} -->
 <details class="wp-block-details" id="ag-before-you-ride"><summary>Before you ride</summary><!-- wp:list -->
@@ -99,6 +102,16 @@
 <!-- /wp:details --><!-- wp:details {"anchor":"ag-share"} -->
 <details class="wp-block-details" id="ag-share"><summary>Share what the bike let you do</summary><!-- wp:paragraph -->
 <p>We love getting your photos, short videos, GPX files, a recap of your rides, who you met or what and where you finally dared to ride. Tag <strong>@cc_x_standert</strong> or email them to us. It helps us show what this project makes possible. You don’t need to tell us how great the bike rides: <strong>we care much more about the ride, the place and the people.</strong></p>
+<!-- /wp:paragraph --></details>
+<!-- /wp:details --><!-- wp:details {"anchor":"ag-get-involved"} -->
+<details class="wp-block-details" id="ag-get-involved"><summary>Getting more involved</summary><!-- wp:paragraph -->
+<p><strong>Stick around long enough and you might end up running the place.</strong></p>
+<!-- /wp:paragraph -->
+<!-- wp:paragraph -->
+<p>Some of our riders have gone from borrowing a bike to working in the bike industry. Some help run the collective, and we pay them a stipend for it. It isn’t much, but it’s real, and it grows as we do.</p>
+<!-- /wp:paragraph -->
+<!-- wp:paragraph -->
+<p>Keen to learn wrenching, help with events or look after the fleet? Chat to us.</p>
 <!-- /wp:paragraph --></details>
 <!-- /wp:details --><!-- wp:details {"anchor":"ag-your-details"} -->
 <details class="wp-block-details" id="ag-your-details"><summary>Your details</summary><!-- wp:paragraph -->
