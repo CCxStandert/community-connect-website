@@ -461,14 +461,14 @@ class CC_Fleet_Admin {
 			$q = class_exists( 'CC_Fleet_Queue' ) ? CC_Fleet_Queue::for_loan( $loan ) : array();
 			if ( $q ) {
 				$me = CC_Fleet_Queue::mine( $q, $loan->id );
-				echo '<div class="notice notice-error inline" style="border-left-width:6px"><p><strong>' . esc_html( ucfirst( CC_Fleet_Queue::nth( $me['arrived'] ) ) ) . ' request for this bike on these dates.</strong> Suggested order, locals first, then first come:</p><ol>';
+				echo '<div class="notice notice-error inline" style="border-left-width:6px"><p><strong>' . esc_html( ucfirst( CC_Fleet_Queue::nth( $me['arrived'] ) ) ) . ' request for this bike on these dates.</strong> Suggested order: locals first, then first-time riders, then first come:</p><ol>';
 				foreach ( $q as $it ) {
-					printf( '<li%s><a href="%s">%s</a> · %s · %s to ask, %s%s</li>', (int) $it['loan']->id === (int) $loan->id ? ' style="font-weight:600"' : '', esc_url( self::url( 'cc-fleet-loan', array( 'id' => $it['loan']->id ) ) ), esc_html( $it['rider']->name ?? '?' ), esc_html( CC_Fleet_Queue::label( $it['rider'] ) ), esc_html( CC_Fleet_Queue::nth( $it['arrived'] ) ), esc_html( CC_Fleet_Queue::asked( $it['asked'] ) ), (int) $it['loan']->id === (int) $loan->id ? ' · this one' : '' );
+					printf( '<li%s><a href="%s">%s</a> · %s · %s to ask, %s%s</li>', (int) $it['loan']->id === (int) $loan->id ? ' style="font-weight:600"' : '', esc_url( self::url( 'cc-fleet-loan', array( 'id' => $it['loan']->id ) ) ), esc_html( $it['rider']->name ?? '?' ), esc_html( CC_Fleet_Queue::label( $it['rider'] ) . ' · ' . ( $it['first'] ? 'first time' : 'borrowed before' ) ), esc_html( CC_Fleet_Queue::nth( $it['arrived'] ) ), esc_html( CC_Fleet_Queue::asked( $it['asked'] ) ), (int) $it['loan']->id === (int) $loan->id ? ' · this one' : '' );
 				}
 				echo '</ol><p>' . esc_html( CC_Fleet_Queue::why( $q ) ) . '</p></div>';
 			} elseif ( 'requested' === $loan->status && class_exists( 'CC_Fleet_Queue' ) ) {
 				$rr = CC_Fleet_Riders::get( $loan->rider_id );
-				printf( '<p class="cc-muted">Asked %s · %s</p>', esc_html( CC_Fleet_Queue::asked( $loan->created_at ) ), esc_html( CC_Fleet_Queue::label( $rr ) ) );
+				printf( '<p class="cc-muted">Asked %s · %s · %s</p>', esc_html( CC_Fleet_Queue::asked( $loan->created_at ) ), esc_html( CC_Fleet_Queue::label( $rr ) ), esc_html( CC_Fleet_Queue::history_label( $rr ) ) );
 			}
 			if ( $loan->bike_id ) {
 				$clash = CC_Fleet_Loans::conflicts( $loan->bike_id, $loan->start_date, $loan->end_date, $loan->id, true );

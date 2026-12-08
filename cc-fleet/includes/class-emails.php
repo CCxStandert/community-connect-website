@@ -997,7 +997,7 @@ class CC_Fleet_Emails {
 			$blocks[] = array( 'p', 'Or keep ' . $f['cc'] . ' and shift your dates: it’s free from ' . $f['later'] . '.' );
 			$blocks[] = array( 'buttons', array( array( 'Request ' . $f['cc'] . ' from ' . $f['later'], $f['later_url'], true ) ) );
 		}
-		$blocks[] = array( 'small', 'When two people ask for the same bike and dates, riders who live in South Africa come first, then it’s first come, first served. Reply if you’d like us to keep you in mind.' );
+		$blocks[] = array( 'small', 'When two people ask for the same bike and dates, riders who live in South Africa come first, then riders borrowing from us for the first time, then it’s first come, first served. Reply if you’d like us to keep you in mind.' );
 		return array(
 			'kicker' => 'Bike request · update', 'headline' => 'Not this time.', 'subline' => $f['free'] || $f['later'] ? 'But maybe one of these.' : 'But let’s find something.',
 			'preheader' => 'About ' . $f['bike'] . ', ' . $f['dates'], 'blocks' => $blocks,
@@ -1026,7 +1026,7 @@ class CC_Fleet_Emails {
 		if ( ! empty( $f['queue'] ) ) {
 			// A rival request for the same bike and dates: say so first, loudly, with who goes first and why.
 			$blocks[] = array( 'callout', array_merge(
-				array( '⚠ ' . ucfirst( $f['nth'] ) . ' request for ' . $f['bike'] . ' on these dates.', 'Suggested order, locals first, then first come:' ),
+				array( '⚠ ' . ucfirst( $f['nth'] ) . ' request for ' . $f['bike'] . ' on these dates.', 'Suggested order: locals first, then first-time riders, then first come:' ),
 				$f['queue'],
 				array( $f['why'] . ( ! empty( $f['ahead'] ) ? ' Sort that one out before you approve this.' : '' ) )
 			), 'pink', 'loud' );

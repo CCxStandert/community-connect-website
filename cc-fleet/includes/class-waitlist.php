@@ -11,8 +11,8 @@ defined( 'ABSPATH' ) || exit;
  * next rider by itself. Close to the start date it goes to several riders at once
  * and the first yes gets the bike.
  *
- * Order: riders going to one of our events first, then locals (South African numbers), then by the day they asked,
- * then someone who hasn't borrowed in 3 months, then the exact time they asked.
+ * Order: riders going to one of our events first, then locals (South African numbers), then riders borrowing from us
+ * for the first time, then by the day they asked, then someone who hasn't borrowed in 3 months, then the exact time they asked.
  */
 class CC_Fleet_Waitlist {
 
@@ -100,13 +100,14 @@ class CC_Fleet_Waitlist {
 		return ! $h['last'] || $h['last'] < CC_Fleet_Loans::add_days( CC_Fleet_Settings::today(), -90 );
 	}
 
-	/** Suggested order: event riders, then locals (South African numbers), then the day they asked, then fresh riders, then the exact time. */
+	/** Suggested order: event riders, then locals (South African numbers), then first-time riders, then the day they asked, then fresh riders, then the exact time. */
 	public static function rank( array $loans ) {
 		$keyed = array();
 		foreach ( $loans as $l ) {
 			$keyed[] = array( $l, array(
 				(int) $l->event_id > 0 ? 0 : 1,
 				class_exists( 'CC_Fleet_Queue' ) && ! CC_Fleet_Queue::is_local( CC_Fleet_Riders::get( (int) $l->rider_id ) ) ? 1 : 0,
+				self::history( (int) $l->rider_id )['count'] ? 1 : 0, // first time with us goes ahead of riders who borrowed before
 				substr( (string) $l->created_at, 0, 10 ),
 				self::is_fresh( (int) $l->rider_id ) ? 0 : 1,
 				(string) $l->created_at,

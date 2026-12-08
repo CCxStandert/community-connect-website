@@ -56,6 +56,17 @@ Install an SMTP plugin (e.g. WP Mail SMTP) and send through a real mailbox
 - Fleet grids refresh their status pills from the API after load, so full-page caching is safe.
   Don't cache `/wp-json/cc/v1/*` (responses already send `no-store`).
 
+## 0.39.0: First-time riders go ahead of riders who borrowed before
+
+- **Who goes first** when two or more riders ask for the same bike on overlapping dates: locals, then riders
+  borrowing from us for the first time, then first come, first served. "First time" means none of their loans
+  has gone ahead yet (approved, out or returned). The crew still decides; this is the suggested order.
+- The queue box on the loan page, in the crew app and in the crew email shows "first time" or "borrowed before"
+  for each rider and says why the first one goes first.
+- **Waiting list** uses the same rule: event riders, locals, first-time riders, the day they asked, riders who
+  haven't borrowed in 3 months, then the exact time.
+- The "Not this time" email states the new order. (The agreement text is in theme 1.21.11.)
+
 ## 0.38.0: "Bike overdue" email to the rider
 
 - Overdue loans (dashboard and Loans → Overdue) have a new button, **Email: bike overdue**. It tells the rider

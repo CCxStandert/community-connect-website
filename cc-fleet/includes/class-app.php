@@ -281,7 +281,7 @@ class CC_Fleet_App {
 		$queue = array();
 		if ( class_exists( 'CC_Fleet_Queue' ) && 'requested' === $l->status ) {
 			foreach ( CC_Fleet_Queue::for_loan( $l ) as $it ) {
-				$queue[] = array( 'id' => (int) $it['loan']->id, 'rider' => $it['rider'] ? $it['rider']->name : '?', 'from' => CC_Fleet_Queue::label( $it['rider'] ), 'local' => $it['local'], 'arrived' => $it['arrived'], 'pos' => $it['pos'], 'asked' => CC_Fleet_Queue::asked( $it['asked'] ) );
+				$queue[] = array( 'id' => (int) $it['loan']->id, 'rider' => $it['rider'] ? $it['rider']->name : '?', 'from' => CC_Fleet_Queue::label( $it['rider'] ), 'local' => $it['local'], 'first' => $it['first'], 'arrived' => $it['arrived'], 'pos' => $it['pos'], 'asked' => CC_Fleet_Queue::asked( $it['asked'] ) );
 			}
 		}
 		$ext   = CC_Fleet_Handoff::extend_target( $l );

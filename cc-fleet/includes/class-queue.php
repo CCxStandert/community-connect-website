@@ -4,8 +4,10 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Who goes first when two or more riders ask for the same bike on overlapping dates.
  *
- * Policy (also in the borrowing agreement): locals first, then first come, first served.
+ * Policy (also in the borrowing agreement): locals first, then riders borrowing from us for the first time,
+ * then first come, first served.
  * "Local" is read from the rider's WhatsApp number: +27 (South Africa) counts as local.
+ * "First time" means no loan of theirs has gone ahead yet (approved, out or returned).
  * The crew still decides; this only puts the requests in order and makes a second request loud.
  */
 class CC_Fleet_Queue {
@@ -37,6 +39,19 @@ class CC_Fleet_Queue {
 		return '' === $c || self::LOCAL_CODE === $c;
 	}
 
+	/** True when no loan of this rider has gone ahead yet: they'd be borrowing from us for the first time. */
+	public static function is_first_time( $rider ) {
+		if ( ! $rider || empty( $rider->id ) ) {
+			return true;
+		}
+		return ! CC_Fleet_Loans::query( array( 'rider_id' => (int) $rider->id, 'status' => array( 'approved', 'out', 'returned' ), 'limit' => 1 ) );
+	}
+
+	/** "First time" or "Borrowed before", for lists. */
+	public static function history_label( $rider ) {
+		return self::is_first_time( $rider ) ? 'First time' : 'Borrowed before';
+	}
+
 	/** "South Africa", "Germany", or "Visitor (+1)" when the code is shared or unknown. */
 	public static function country( $rider ) {
 		$c = $rider ? self::code( $rider->phone ?? '' ) : '';
@@ -66,7 +81,7 @@ class CC_Fleet_Queue {
 
 	/**
 	 * Every open request for this loan's bike whose dates overlap it, this one included.
-	 * Each item: loan, rider, local, arrived (1 = asked first), pos (1 = suggested first), asked (created_at).
+	 * Each item: loan, rider, local, first (first time with us), arrived (1 = asked first), pos (1 = suggested first), asked (created_at).
 	 * Empty when the loan has no rivals.
 	 */
 	public static function for_loan( $loan ) {
@@ -89,14 +104,14 @@ class CC_Fleet_Queue {
 		$items = array();
 		foreach ( $rows as $l ) {
 			$r       = CC_Fleet_Riders::get( $l->rider_id );
-			$items[] = array( 'loan' => $l, 'rider' => $r, 'local' => self::is_local( $r ), 'asked' => (string) $l->created_at );
+			$items[] = array( 'loan' => $l, 'rider' => $r, 'local' => self::is_local( $r ), 'first' => self::is_first_time( $r ), 'asked' => (string) $l->created_at );
 		}
 		usort( $items, function ( $a, $b ) { return array( $a['asked'], (int) $a['loan']->id ) <=> array( $b['asked'], (int) $b['loan']->id ); } );
 		foreach ( $items as $i => &$it ) {
 			$it['arrived'] = $i + 1;
 		}
 		unset( $it );
-		usort( $items, function ( $a, $b ) { return array( $a['local'] ? 0 : 1, $a['arrived'] ) <=> array( $b['local'] ? 0 : 1, $b['arrived'] ); } );
+		usort( $items, function ( $a, $b ) { return array( $a['local'] ? 0 : 1, $a['first'] ? 0 : 1, $a['arrived'] ) <=> array( $b['local'] ? 0 : 1, $b['first'] ? 0 : 1, $b['arrived'] ); } );
 		foreach ( $items as $i => &$it ) {
 			$it['pos'] = $i + 1;
 		}
@@ -132,17 +147,32 @@ class CC_Fleet_Queue {
 		$first = $q[0];
 		$name  = $first['rider'] ? $first['rider']->name : 'The first rider';
 		if ( $first['arrived'] > 1 ) {
-			return 'Local first: ' . $name . ' is local, so they go ahead of the visitor who asked earlier.';
+			$early = $first;
+			foreach ( $q as $it ) {
+				if ( 1 === (int) $it['arrived'] ) {
+					$early = $it;
+				}
+			}
+			if ( $first['local'] && ! $early['local'] ) {
+				return 'Locals first: ' . $name . ' is local, so they go ahead of the visitor who asked earlier.';
+			}
+			return 'First-time riders first: ' . $name . ' hasn’t borrowed from us before, so they go ahead of the rider who asked earlier and has.';
 		}
-		$all_local = ! in_array( false, wp_list_pluck( $q, 'local' ), true );
-		return 'First come, first served' . ( $all_local ? '' : ' (and local)' ) . ': ' . $name . ' asked first.';
+		$also = array();
+		if ( $first['local'] && in_array( false, wp_list_pluck( $q, 'local' ), true ) ) {
+			$also[] = 'is local';
+		}
+		if ( $first['first'] && in_array( false, wp_list_pluck( $q, 'first' ), true ) ) {
+			$also[] = 'is borrowing for the first time';
+		}
+		return 'First come, first served: ' . $name . ' asked first' . ( $also ? ' and ' . implode( ' and ', $also ) : '' ) . '.';
 	}
 
 	/** Lines for emails and screens: "1. Piet van Rooijen · Local · asked Thu 3 Dec, 15:58 · this one". */
 	public static function lines( array $q, $this_id = 0 ) {
 		$out = array();
 		foreach ( $q as $it ) {
-			$out[] = $it['pos'] . '. ' . ( $it['rider'] ? $it['rider']->name : '?' ) . ' · ' . self::label( $it['rider'] ) . ' · ' . self::nth( $it['arrived'] ) . ' to ask, ' . self::asked( $it['asked'] ) . ( (int) $it['loan']->id === (int) $this_id ? ' · this one' : '' );
+			$out[] = $it['pos'] . '. ' . ( $it['rider'] ? $it['rider']->name : '?' ) . ' · ' . self::label( $it['rider'] ) . ' · ' . ( $it['first'] ? 'first time' : 'borrowed before' ) . ' · ' . self::nth( $it['arrived'] ) . ' to ask, ' . self::asked( $it['asked'] ) . ( (int) $it['loan']->id === (int) $this_id ? ' · this one' : '' );
 		}
 		return $out;
 	}

@@ -281,7 +281,7 @@
     return h + '</section>';
   }
 
-  /* Same bike, same dates: who asked when, and who goes first (locals first, then first come). */
+  /* Same bike, same dates: who asked when, and who goes first (locals first, then first-time riders, then first come). */
   function nth(n) { var s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
   function qMe(l) { return (l.queue || []).filter(function (q) { return q.id === l.id; })[0]; }
   function qOf(l) { var m = qMe(l); return m ? nth(m.arrived) + ' of ' + l.queue.length + ' for these dates · ' + (m.pos === 1 ? 'goes first' : 'in line ' + nth(m.pos)) + ' · ' + m.from : ''; }
@@ -289,10 +289,10 @@
     if (!l.queue || !l.queue.length) return '';
     var m = qMe(l), first = l.queue[0];
     if (!m) return '';
-    var h = '<div class="qbox"><p class="m">[' + esc(nth(m.arrived)) + ' request for these dates]</p><b>' + l.queue.length + ' riders want ' + esc(bname(l.bike)) + '. Locals first, then first come.</b><ol>';
-    l.queue.forEach(function (q) { h += '<li' + (q.id === l.id ? ' class="me"' : '') + '><b>' + esc(q.rider) + '</b> · ' + esc(q.from) + '<span>' + esc(nth(q.arrived)) + ' to ask · ' + esc(q.asked) + (q.id === l.id ? ' · this one' : '') + '</span></li>'; });
+    var h = '<div class="qbox"><p class="m">[' + esc(nth(m.arrived)) + ' request for these dates]</p><b>' + l.queue.length + ' riders want ' + esc(bname(l.bike)) + '. Locals first, then first-time riders, then first come.</b><ol>';
+    l.queue.forEach(function (q) { h += '<li' + (q.id === l.id ? ' class="me"' : '') + '><b>' + esc(q.rider) + '</b> · ' + esc(q.from) + ' · ' + (q.first ? 'first time' : 'borrowed before') + '<span>' + esc(nth(q.arrived)) + ' to ask · ' + esc(q.asked) + (q.id === l.id ? ' · this one' : '') + '</span></li>'; });
     h += '</ol>';
-    if (m.pos > 1) h += '<p>' + esc(first.rider) + ' goes first' + (first.arrived > 1 ? ' (local, though they asked later)' : '') + '. Sort that one out before approving this.</p>';
+    if (m.pos > 1) h += '<p>' + esc(first.rider) + ' goes first' + (first.arrived > 1 ? ' (' + ((l.queue.filter(function (q) { return q.arrived === 1; })[0] || {}).local === false && first.local ? 'local' : 'first time with us') + ', though they asked later)' : '') + '. Sort that one out before approving this.</p>';
     return h + '</div>';
   }
 
