@@ -199,8 +199,12 @@ class CC_Fleet_Loans {
 		return null;
 	}
 
-	public static function is_available( $bike_id, $start, $end, $exclude_id = 0 ) {
-		if ( 'active' !== CC_Fleet_Bikes::get( $bike_id, 'state' ) ) {
+	/**
+	 * @param bool $crew The crew is booking: a bike in the workshop counts from its back date on
+	 *                   (see CC_Fleet_Bikes::crew_can_book). Riders only ever get active bikes.
+	 */
+	public static function is_available( $bike_id, $start, $end, $exclude_id = 0, $crew = false ) {
+		if ( $crew ? ! CC_Fleet_Bikes::crew_can_book( $bike_id, $start ) : 'active' !== CC_Fleet_Bikes::get( $bike_id, 'state' ) ) {
 			return false;
 		}
 		return ! self::conflicts( $bike_id, $start, $end, $exclude_id, (bool) CC_Fleet_Settings::get( 'requests_hold_dates' ) );
@@ -256,13 +260,13 @@ class CC_Fleet_Loans {
 	}
 
 	/** Active, published bikes free for the whole range, optionally filtered by size. */
-	public static function available_bikes( $start, $end, $size = '' ) {
+	public static function available_bikes( $start, $end, $size = '', $crew = false ) {
 		$ids = array();
 		foreach ( CC_Fleet_Bikes::public_ids() as $id ) {
 			if ( $size && (string) CC_Fleet_Bikes::get( $id, 'size' ) !== (string) $size ) {
 				continue;
 			}
-			if ( self::is_available( $id, $start, $end ) ) {
+			if ( self::is_available( $id, $start, $end, 0, $crew ) ) {
 				$ids[] = $id;
 			}
 		}
@@ -385,6 +389,11 @@ class CC_Fleet_Loans {
 			}
 			if ( 'held' === $loan->status && ! $loan->rider_id ) {
 				return new WP_Error( 'cc_winner', 'Choose the raffle winner as the rider and save, then approve.' );
+			}
+			// A bike blocked until a date (workshop with a back date): loans may only start on or after that day.
+			$back = $force ? '' : CC_Fleet_Bikes::back_date( $loan->bike_id );
+			if ( $back && $loan->start_date < $back ) {
+				return new WP_Error( 'cc_blocked', sprintf( '%s is blocked until %s and this loan starts before that. Change the dates, or move the back date on the bike.', CC_Fleet_Bikes::label( $loan->bike_id ), wp_date( 'D j M', strtotime( $back . ' 12:00:00' ) ) ) );
 			}
 			$clash = $force ? array() : self::conflicts( $loan->bike_id, $loan->start_date, $loan->end_date, $id, false );
 			if ( $lend_assigned ) {

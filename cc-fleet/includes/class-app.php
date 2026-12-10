@@ -261,6 +261,8 @@ class CC_Fleet_App {
 			'wear'     => (string) CC_Fleet_Bikes::get( $id, 'dt_wear' ),
 			'due'      => class_exists( 'CC_Fleet_Care' ) ? CC_Fleet_Care::due( $id ) : array(),
 			'next'     => CC_Fleet_Workshop::needed_for( $id ),
+			'back'     => CC_Fleet_Bikes::back_date( $id ),
+			'backLate' => (bool) ( CC_Fleet_Bikes::back_date( $id ) && CC_Fleet_Bikes::back_date( $id ) < CC_Fleet_Settings::today() ),
 			'assigned' => $r ? self::first( $r->name ) : '',
 			'edit'     => get_edit_post_link( $id, 'raw' ),
 		);
@@ -477,6 +479,16 @@ class CC_Fleet_App {
 				}
 				CC_Fleet_Care::save( $id, array( $what => 1, 'date' => CC_Fleet_Settings::today(), 'note' => 'lube' === $what ? 'Waxed (crew app)' : '' ) );
 				$msg = array( 'clean' => 'Marked clean.', 'lube' => 'Chain waxed.', 'check' => 'Marked checked.' )[ $what ];
+				break;
+
+			case 'block':
+			case 'unblock':
+				// Block a bike until a date (or give a workshop bike its back date); unblock clears it.
+				$res = CC_Fleet_Bikes::set_back_date( $id, 'block' === $do ? sanitize_text_field( (string) $req->get_param( 'date' ) ) : '' );
+				if ( is_wp_error( $res ) ) {
+					return self::fail( $res->get_error_message() );
+				}
+				$msg = $res;
 				break;
 
 			case 'to_shop':

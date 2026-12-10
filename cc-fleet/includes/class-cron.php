@@ -37,6 +37,8 @@ class CC_Fleet_Cron {
 
 		// Workshop: bikes with work due today go into the workshop.
 		CC_Fleet_Records::daily();
+		// Blocks that end today free their bike; a bike still in the workshop past its back date gets a note to the crew.
+		CC_Fleet_Bikes::daily_back();
 
 		// 2. Return reminders.
 		$days = max( 0, (int) CC_Fleet_Settings::get( 'reminder_days_before' ) );

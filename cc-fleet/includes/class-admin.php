@@ -82,8 +82,9 @@ class CC_Fleet_Admin {
 		$html   = '';
 		// "Any bike" request: pick a free bike and approve in one step.
 		if ( 'requested' === $loan->status && ! $loan->bike_id ) {
-			$fits  = CC_Fleet_Loans::available_bikes( $loan->start_date, $loan->end_date, $loan->requested_size );
-			$other = array_diff( CC_Fleet_Loans::available_bikes( $loan->start_date, $loan->end_date ), $fits );
+			// Crew view: a bike in the workshop counts when its back date is on or before the loan's start.
+			$fits  = CC_Fleet_Loans::available_bikes( $loan->start_date, $loan->end_date, $loan->requested_size, true );
+			$other = array_diff( CC_Fleet_Loans::available_bikes( $loan->start_date, $loan->end_date, '', true ), $fits );
 			$html .= '<form class="cc-assign" method="get" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">'
 				. '<input type="hidden" name="action" value="cc_fleet_loan_status"><input type="hidden" name="id" value="' . (int) $loan->id . '"><input type="hidden" name="to" value="approved">'
 				. wp_nonce_field( 'cc_fleet_loan_status_' . $loan->id, '_wpnonce', true, false );
@@ -93,7 +94,7 @@ class CC_Fleet_Admin {
 					if ( $ids ) {
 						$html .= '<optgroup label="' . esc_attr( $group ) . '">';
 						foreach ( $ids as $b ) {
-							$html .= '<option value="' . (int) $b . '">' . esc_html( CC_Fleet_Bikes::label( $b ) ) . '</option>';
+							$html .= '<option value="' . (int) $b . '">' . esc_html( CC_Fleet_Bikes::label( $b ) . ( CC_Fleet_Bikes::back_label( $b ) ? ' · workshop, ' . CC_Fleet_Bikes::back_label( $b ) : '' ) ) . '</option>';
 						}
 						$html .= '</optgroup>';
 					}
@@ -121,7 +122,7 @@ class CC_Fleet_Admin {
 			if ( 'approved' === $to && ! $loan->bike_id ) {
 				continue; // Handled by the picker above.
 			}
-			if ( 'waiting' === $to && ( $loan->bike_id ? CC_Fleet_Loans::is_available( $loan->bike_id, $loan->start_date, $loan->end_date, $loan->id ) : CC_Fleet_Loans::available_bikes( $loan->start_date, $loan->end_date, $loan->requested_size ) ) ) {
+			if ( 'waiting' === $to && ( $loan->bike_id ? CC_Fleet_Loans::is_available( $loan->bike_id, $loan->start_date, $loan->end_date, $loan->id, true ) : CC_Fleet_Loans::available_bikes( $loan->start_date, $loan->end_date, $loan->requested_size, true ) ) ) {
 				continue; // The waiting list is for bikes that are taken.
 			}
 			$url   = wp_nonce_url( admin_url( 'admin-post.php?action=cc_fleet_loan_status&id=' . $loan->id . '&to=' . $to ), 'cc_fleet_loan_status_' . $loan->id );
@@ -502,7 +503,7 @@ class CC_Fleet_Admin {
 		echo '<table class="form-table"><tbody>';
 		echo '<tr><th><label for="cc-bike">Bike</label></th><td><select id="cc-bike" name="bike_id"><option value="0">— Any bike (decide later) —</option>';
 		foreach ( CC_Fleet_Bikes::all_ids() as $b ) {
-			printf( '<option value="%d"%s>%s%s%s</option>', $b, selected( (int) $v['bike_id'], $b, false ), esc_html( CC_Fleet_Bikes::label( $b ) ), 'active' === CC_Fleet_Bikes::get( $b, 'state' ) ? '' : ' (' . esc_html( CC_Fleet_Bikes::get( $b, 'state' ) ) . ')', '1' === CC_Fleet_Bikes::get( $b, 'show_on_site' ) ? '' : ' · backend only' );
+			printf( '<option value="%d"%s>%s%s%s</option>', $b, selected( (int) $v['bike_id'], $b, false ), esc_html( CC_Fleet_Bikes::label( $b ) ), 'active' === CC_Fleet_Bikes::get( $b, 'state' ) ? '' : ' (' . esc_html( CC_Fleet_Bikes::get( $b, 'state' ) . ( CC_Fleet_Bikes::back_label( $b ) ? ', ' . CC_Fleet_Bikes::back_label( $b ) : '' ) ) . ')', '1' === CC_Fleet_Bikes::get( $b, 'show_on_site' ) ? '' : ' · backend only' );
 		}
 		echo '</select>' . ( $loan && ! $loan->bike_id ? ' <span class="cc-muted">Requested size: ' . esc_html( $loan->requested_size ) . '</span>' : '' ) . '</td></tr>';
 		printf( '<tr><th>Dates</th><td><input type="date" name="start_date" value="%s" required> → <input type="date" name="end_date" value="%s" required></td></tr>', esc_attr( $v['start_date'] ), esc_attr( $v['end_date'] ) );

@@ -187,13 +187,13 @@
   function jobLine(j) {
     var hot = j.status === 'quoted' || j.status === 'fixed';
     var what = j.status === 'quoted' ? 'Quote ' + money(j.quote) + ': approve?' : j.status === 'fixed' ? 'Ready to collect · ' + money(j.final) : j.step;
-    return '<button type="button" class="ln' + (hot ? ' hot' : '') + '" data-job="' + j.id + '"><b>' + esc(j.cc) + '</b> · ' + esc(j.model) + '<span class="sub">' + esc(what) + ' · since ' + esc(j.since) + (j.needed && j.needed.date ? ' · needed ' + esc(short(j.needed.date)) : '') + ' →</span></button>';
+    return '<button type="button" class="ln' + (hot ? ' hot' : '') + '" data-job="' + j.id + '"><b>' + esc(j.cc) + '</b> · ' + esc(j.model) + '<span class="sub">' + esc(what) + ' · since ' + esc(j.since) + (j.needed && j.needed.date ? ' · needed ' + esc(short(j.needed.date)) : '') + (j.ready ? ' · ' + (j.readyLate ? '<b>ready ' + esc(short(j.ready)) + ', too late</b>' : 'ready ' + esc(short(j.ready))) : '') + ' →</span></button>';
   }
   function job(id) { for (var i = 0; i < (S.shopJobs || []).length; i++) if (S.shopJobs[i].id === id) return S.shopJobs[i]; return null; }
   function jobSheet(id) {
     var j = job(id); if (!j) return;
     var h = '<p class="m">[' + esc(S.shop) + ' · job #' + j.id + ' · ' + esc(j.step) + ']</p><h2>' + esc(j.cc + ' ' + j.model) + '</h2>';
-    h += '<dl class="kv"><dt class="m">Problem</dt><dd>' + esc(j.problem) + '</dd><dt class="m">Needed next</dt><dd>' + esc(j.needed.when + (j.needed.note ? ' · ' + j.needed.note : '')) + '</dd>' + (j.wheels ? '<dt class="m">Wheels</dt><dd>' + esc(j.wheels) + '</dd>' : '') + (j.tyres ? '<dt class="m">Tyres</dt><dd>' + esc(j.tyres) + '</dd>' : '') +
+    h += '<dl class="kv"><dt class="m">Problem</dt><dd>' + esc(j.problem) + '</dd><dt class="m">Needed next</dt><dd>' + esc(j.needed.when + (j.needed.note ? ' · ' + j.needed.note : '')) + '</dd>' + (j.ready ? '<dt class="m">Ready by</dt><dd>' + esc(nice(j.ready)) + (j.readyLate ? ' · <b>after it is needed</b>' : '') + '</dd>' : '') + (j.wheels ? '<dt class="m">Wheels</dt><dd>' + esc(j.wheels) + '</dd>' : '') + (j.tyres ? '<dt class="m">Tyres</dt><dd>' + esc(j.tyres) + '</dd>' : '') +
       (j.quote ? '<dt class="m">Quote</dt><dd>' + money(j.quote) + ' · ' + esc(j.quoteNote) + '</dd>' : '') + (j.final ? '<dt class="m">Invoice</dt><dd>' + money(j.final) + (j.invoice ? ' · ' + esc(j.invoice) : '') + (j.file ? ' · <a href="' + esc(j.file) + '" target="_blank" rel="noopener">file</a>' : '') + '</dd>' : '') +
       (j.work ? '<dt class="m">Done</dt><dd>' + esc(j.work).replace(/\n/g, '<br>') + '</dd>' : '') + '</dl>';
     if (j.photos.length) h += '<div>' + j.photos.map(function (u) { return '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="" style="width:72px;height:72px;object-fit:cover;border:1px solid #141217;border-radius:8px;margin:0 6px 6px 0"></a>'; }).join('') + '</div>';
@@ -211,6 +211,7 @@
     S.bikes.forEach(function (b) {
       var st = STATE[b.state] || b.state;
       if (b.state === 'assigned' && b.assigned) st = 'Long-term · ' + b.assigned;
+      if (b.state === 'workshop' && b.back) st = 'Workshop · ' + (b.backLate ? 'was due ' : 'back ') + short(b.back);
       var due = b.due.length ? '<span class="m due">' + esc(b.due.length === 1 ? b.due[0].replace(/ \(.*/, '') : b.due.length + ' to do') + '</span>' : '';
       h += '<button type="button" class="tile ' + esc(b.state) + '" data-bike="' + b.id + '"><span class="m">' + esc(b.cc) + '</span><b>' + esc(b.model) + ' ' + esc(b.size) + '</b>' + due + '<span class="st">' + esc(st) + '</span></button>';
     });
@@ -456,9 +457,17 @@
     h += '<dl class="kv"><dt class="m">Wheels</dt><dd>' + esc(b.wheels || '—') + (b.wheelsDamaged ? ' · <b>damaged</b>' : '') + '</dd><dt class="m">Tyres</dt><dd>' + esc(b.tyres || '—') + '</dd>' +
       '<dt class="m">Waxed</dt><dd>' + esc(ago(b.waxed)) + '</dd><dt class="m">Checked</dt><dd>' + esc(ago(b.checked)) + '</dd><dt class="m">Cleaned</dt><dd>' + esc(ago(b.cleaned)) + '</dd>' +
       '<dt class="m">Needed next</dt><dd>' + esc(b.next ? b.next.when : 'Not booked yet') + '</dd>' +
+      (b.state === 'workshop' ? '<dt class="m">Back on</dt><dd>' + (b.back ? (b.backLate ? '<b>Was due ' + esc(nice(b.back)) + '</b>: set a new date' : esc(nice(b.back)) + ' · bookable from then') : 'No date: can’t be booked') + '</dd>' : '') +
       (b.wear ? '<dt class="m">Chain wear</dt><dd>' + esc(b.wear) + ' %</dd>' : '') + (b.assigned ? '<dt class="m">Long-term</dt><dd>' + esc(b.assigned) + '</dd>' : '') + '</dl>';
     if (b.due.length) h += '<p class="note wax">To do: ' + esc(b.due.join(' · ').replace(/Lube\/wax/g, 'Re-wax')) + '</p>';
     h += '<div class="row"><button class="b2 small" data-do="care" data-what="lube" data-id="' + b.id + '">Waxed today</button><button class="b2 small" data-do="care" data-what="check" data-id="' + b.id + '">Checked today</button><button class="b2 small" data-do="care" data-what="clean" data-id="' + b.id + '">Cleaned today</button></div>';
+    if (b.state === 'available' || b.state === 'workshop') {
+      /* Block the bike until a date; for a bike in the workshop this is the day it is expected back. */
+      h += '<p class="m" style="margin:18px 0 6px">[' + (b.state === 'workshop' ? 'Back on · bookable from this day' : 'Block until') + ']</p>' +
+        '<div class="row"><input type="date" data-block-date min="' + esc(S.today) + '" value="' + esc(b.back || '') + '" style="flex:1;margin:0">' +
+        '<button class="b2 small" data-do="block" data-id="' + b.id + '">' + (b.state === 'workshop' ? 'Save' : 'Block') + '</button>' +
+        (b.state === 'workshop' ? '<button class="b2 small" data-do="unblock" data-id="' + b.id + '">' + (b.back ? 'Clear' : 'Back in service') + '</button>' : '') + '</div>';
+    }
     var jobs = S.jobs.filter(function (j) { return j.bike === b.id; });
     if (jobs.length) {
       h += '<p class="m" style="margin:18px 0 6px">[Workshop]</p>';
@@ -541,6 +550,7 @@
       var body = { do: ds.do, id: +ds.id };
       if (ds.what) body.what = ds.what;
       if (ds.do === 'to_shop') { var tn = document.querySelector('[data-to-shop-needed]'); if (tn && tn.value.trim()) body.needed = tn.value.trim(); }
+      if (ds.do === 'block') { var bd = document.querySelector('[data-block-date]'); if (!bd || !bd.value) return toast('Pick a date first.', true); body.date = bd.value; }
       if (t.hasAttribute('data-ho-go')) {
         body.notes = [].slice.call(document.querySelectorAll('[data-ho]')).filter(function (c) { return c.checked; }).map(function (c) { return c.parentNode.textContent.trim(); });
       }

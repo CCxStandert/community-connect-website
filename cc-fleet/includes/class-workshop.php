@@ -301,6 +301,28 @@ class CC_Fleet_Workshop {
 				self::set( $job->id, array( 'needed_note' => $n ), $n ? 'needed-next note: ' . $n : 'needed-next note cleared' );
 				return $n ? 'Note saved. The shop sees it on the job.' : 'Note cleared.';
 
+			case 'eta':
+				// The shop's (or the crew's) estimate for the day the bike can go out again.
+				if ( ! in_array( $job->status, array( 'received', 'quoted', 'approved' ), true ) ) {
+					break; // Only once the bike is at the shop.
+				}
+				$d   = sanitize_text_field( (string) ( $in['date'] ?? '' ) );
+				$res = CC_Fleet_Bikes::set_back_date( $job->bike_id, $d, current_user_can( 'manage_cc_fleet' ) ? 'crew' : CC_Fleet_Handover::shop_name() );
+				if ( is_wp_error( $res ) ) {
+					return new WP_Error( 'cc_shop', $res->get_error_message() );
+				}
+				$nice = $d ? wp_date( 'D j M', strtotime( $d . ' 12:00:00' ) ) : '';
+				self::set( $job->id, array(), $d ? 'ready by ' . $nice : 'ready-by date cleared' );
+				if ( ! $d ) {
+					return 'Date cleared.';
+				}
+				$nd   = self::needed_for( $job->bike_id );
+				$late = $nd['date'] && $d > $nd['date'];
+				if ( $late && ! current_user_can( 'manage_cc_fleet' ) ) {
+					CC_Fleet_Emails::wl_crew_note( 'Ready too late: ' . $bike . ' on ' . $nice, 'The shop’s date is after the next booking', array( $bike, 'Ready by: ' . $nice, self::needed_line( $job->bike_id, (string) ( $job->needed_note ?? '' ) ), 'Move the booking to another bike, or talk to the shop.' ), CC_Fleet_App::url() . '#today', 'Open the crew app' );
+				}
+				return 'Saved: ready by ' . $nice . '.' . ( $late ? ' That is after it is needed next (' . $nd['when'] . ')' . ( current_user_can( 'manage_cc_fleet' ) ? '.' : ': the crew has been told.' ) : '' );
+
 			case 'quote':
 				if ( ! in_array( $job->status, array( 'sent', 'received', 'quoted' ), true ) ) {
 					break;
@@ -512,6 +534,8 @@ class CC_Fleet_Workshop {
 			'tyres'    => $ty ? trim( $ty->code . ' ' . $ty->name . ' ' . $ty->size ) : '',
 			'problem'  => (string) $j->problem,
 			'needed'   => array( 'date' => $nd['date'], 'days' => $nd['days'], 'when' => $nd['when'], 'note' => (string) ( $j->needed_note ?? '' ) ),
+			'ready'    => CC_Fleet_Bikes::back_date( $j->bike_id ),
+			'readyLate'=> (bool) ( CC_Fleet_Bikes::back_date( $j->bike_id ) && $nd['date'] && CC_Fleet_Bikes::back_date( $j->bike_id ) > $nd['date'] ),
 			'riders'   => self::riders( $j ),
 			'photos'   => $photos,
 			'quote'    => (float) $j->quote_amount,
@@ -597,7 +621,7 @@ class CC_Fleet_Workshop {
 		$files = $req->get_file_params();
 		$res   = self::act( self::get( (int) $req->get_param( 'id' ) ), sanitize_key( (string) $req->get_param( 'do' ) ), array(
 			'amount' => $req->get_param( 'amount' ), 'note' => $req->get_param( 'note' ), 'invoice' => $req->get_param( 'invoice' ), 'file' => $files['file'] ?? null,
-			'used'   => (array) $req->get_param( 'used' ),
+			'used'   => (array) $req->get_param( 'used' ), 'date' => $req->get_param( 'date' ),
 		) );
 		if ( is_wp_error( $res ) ) {
 			return new WP_REST_Response( array( 'ok' => false, 'msg' => $res->get_error_message() ), 400 );

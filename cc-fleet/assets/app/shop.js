@@ -16,6 +16,10 @@
     return (n.date ? n.when : String(n.when || 'Not booked yet').toLowerCase()) + (n.note ? ' · ' + n.note : '');
   }
   function needSoon(j) { var n = j.needed || {}; return !!(n.date && n.days <= 3); }
+  /* Ready by: the shop's own estimate for when the bike can go out again. */
+  function niceD(s) { var x = dt(s); return DAYS[x.getDay()] + ' ' + x.getDate() + ' ' + MONTHS[x.getMonth()]; }
+  function readyLine(j) { return j.ready ? niceD(j.ready) + (j.readyLate ? ' · after it is needed' : '') : 'no date yet'; }
+  function canEta(j) { return ['received', 'quoted', 'approved'].indexOf(j.status) > -1; } /* once the bike is at the shop */
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -63,6 +67,7 @@
       '<b>' + esc(j.cc) + '</b> · ' + esc(j.model) +
       '<span class="sub">' + esc(ellip(j.problem.split('\n')[0], 110)) + '</span>' +
       (j.status === 'collected' ? '' : '<span class="sub need' + (needSoon(j) ? ' soon' : '') + '">Needed next: ' + esc(needLine(j)) + '</span>') +
+      (canEta(j) ? '<span class="sub' + (j.readyLate ? ' need soon' : '') + '">Ready by: ' + esc(readyLine(j)) + '</span>' : '') +
       '<span class="sub m">' + esc(sub) + ' →</span></button>';
   }
 
@@ -155,7 +160,7 @@
     var j = job(id); if (!j) return;
     var h = '<p class="m">[Job #' + j.id + ' · ' + esc(j.step) + ']</p><h2>' + esc(j.cc + ' ' + j.model) + '</h2>';
     if (j.img) h += '<img src="' + esc(j.img) + '" alt="" style="display:block;width:100%;max-height:200px;object-fit:cover;margin-top:10px;border:1px solid #141217;border-radius:10px">';
-    h += '<dl class="kv"><dt class="m">Problem</dt><dd>' + esc(j.problem).replace(/\n/g, '<br>') + '</dd><dt class="m">Needed next</dt><dd><b>' + esc(needLine(j)) + '</b></dd>' + (j.wheels ? '<dt class="m">Wheels</dt><dd>' + esc(j.wheels) + '</dd>' : '') + (j.tyres ? '<dt class="m">Tyres</dt><dd>' + esc(j.tyres) + '</dd>' : '') +
+    h += '<dl class="kv"><dt class="m">Problem</dt><dd>' + esc(j.problem).replace(/\n/g, '<br>') + '</dd><dt class="m">Needed next</dt><dd><b>' + esc(needLine(j)) + '</b></dd>' + (canEta(j) ? '<dt class="m">Ready by</dt><dd>' + esc(readyLine(j)) + '</dd>' : '') + (j.wheels ? '<dt class="m">Wheels</dt><dd>' + esc(j.wheels) + '</dd>' : '') + (j.tyres ? '<dt class="m">Tyres</dt><dd>' + esc(j.tyres) + '</dd>' : '') +
       (j.quote ? '<dt class="m">Quote</dt><dd>' + money(j.quote) + ' · ' + esc(j.quoteNote).replace(/\n/g, '<br>') + '</dd>' : '') + (j.final ? '<dt class="m">Invoice</dt><dd>' + money(j.final) + (j.invoice ? ' · ' + esc(j.invoice) : '') + '</dd>' : '') + '</dl>';
     if (j.riders && j.riders.length) {
       h += '<p class="m" style="margin:0 0 6px">[Who rode it · ask them what happened]</p>' + j.riders.map(function (r) {
@@ -166,6 +171,11 @@
     if (j.photos.length) h += '<p class="m" style="margin:0 0 6px">[Photos from the riders]</p><div>' + j.photos.map(function (u) { return '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="" style="width:84px;height:84px;object-fit:cover;border:1px solid #141217;border-radius:8px;margin:0 6px 6px 0"></a>'; }).join('') + '</div>';
     h += '<p class="note wax">All our bikes run waxed chains: please don’t oil the chain. Re-wax or leave it for us.</p>';
     if (j.status === 'sent') h += '<p class="note' + (needSoon(j) || (j.needed && j.needed.note) ? ' wax' : '') + '"><b>Checking it in?</b> Needed next: ' + esc(needLine(j)) + '.</p><div class="acts"><button class="b1" data-do="received" data-id="' + j.id + '">The bike is here</button></div>';
+    if (canEta(j)) {
+      h += '<form class="acts" data-form="eta" data-id="' + j.id + '"><p class="m" style="margin:12px 0 0">[When will it be ready?]</p>' +
+        '<input type="date" name="date" min="' + esc(S.today || '') + '" value="' + esc(j.ready || '') + '" required>' +
+        '<button class="b2" type="submit">' + (j.ready ? 'Change the date' : 'Save the date') + '</button><p class="m mute" style="margin:0">Your best estimate. The crew plans the next rider around it.</p></form>';
+    }
     if (j.status === 'sent' || j.status === 'received') {
       h += '<form class="acts" data-form="quote" data-id="' + j.id + '"><p class="m" style="margin:12px 0 0">[Quote]</p>' +
         '<input type="text" name="amount" inputmode="decimal" placeholder="Amount in rand, e.g. 650" required>' +

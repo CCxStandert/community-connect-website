@@ -356,8 +356,9 @@ class CC_Fleet_Records_Admin {
 		printf( '<input type="hidden" name="action" value="cc_fleet_raffle_hold"><input type="hidden" name="event_id" value="%d">', (int) $e->id );
 		echo '<fieldset><legend>Hold bikes</legend><p class="cc-raffle-bikes">';
 		foreach ( CC_Fleet_Bikes::public_ids() as $b ) {
-			$free = CC_Fleet_Loans::is_available( $b, $from, $to );
-			printf( '<label><input type="checkbox" name="bikes[]" value="%d"%s> %s%s</label> ', $b, $free ? '' : ' disabled', esc_html( CC_Fleet_Bikes::label( $b ) ), $free ? '' : ' <span class="cc-muted">(booked)</span>' );
+			$free = CC_Fleet_Loans::is_available( $b, $from, $to, 0, true );
+			$why  = 'active' === CC_Fleet_Bikes::get( $b, 'state' ) ? 'booked' : trim( 'workshop ' . CC_Fleet_Bikes::back_label( $b ) );
+			printf( '<label><input type="checkbox" name="bikes[]" value="%d"%s> %s%s</label> ', $b, $free ? '' : ' disabled', esc_html( CC_Fleet_Bikes::label( $b ) ), $free ? ( CC_Fleet_Bikes::back_label( $b ) ? ' <span class="cc-muted">(' . esc_html( CC_Fleet_Bikes::back_label( $b ) ) . ')</span>' : '' ) : ' <span class="cc-muted">(' . esc_html( $why ) . ')</span>' );
 		}
 		echo '</p></fieldset>';
 		printf( '<p><label>From <input type="date" name="from" value="%s" required></label> <label>Until <input type="date" name="to" value="%s" required></label> <button class="button button-primary">Hold for the raffle</button></p>', esc_attr( $from ), esc_attr( $to ) );

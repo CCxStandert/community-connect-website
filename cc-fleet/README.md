@@ -56,6 +56,23 @@ Install an SMTP plugin (e.g. WP Mail SMTP) and send through a real mailbox
 - Fleet grids refresh their status pills from the API after load, so full-page caching is safe.
   Don't cache `/wp-json/cc/v1/*` (responses already send `no-store`).
 
+## 0.40.0: Back date for workshop bikes, and blocking a bike until a date
+
+- **Back date.** A bike in the workshop can carry the day it is expected back. From that day the crew can book
+  it again: it shows in the bike picker of a request ("CC-04 · workshop, back Thu 17 Dec"), can be held for an
+  event, and a loan on it can be approved. Before that day an approval is refused. Riders see no change: the bike
+  stays "in the workshop" on the website until it is Active.
+- **The workshop sets it.** Once a bike is at the shop, the job in the workshop view has "When will it be ready?".
+  If the shop's date is after the bike's next booking, the crew gets an email.
+- **The crew sets it.** Crew app → bike: "Back on" for a workshop bike, "Block until" for a free bike (the bike
+  goes into the workshop state until that day). Also on the bike's page in wp-admin ("Back on (estimate)").
+- **Ending.** A block with no workshop task, shop job or damaged wheelset behind it ends by itself on its date.
+  A workshop bike comes back as before, when its job is collected or its task is done. If it is still in the
+  workshop the day after its back date, the crew gets one email and the bike can't be booked until there is a new date.
+- **Fleet cards on phones:** the status chip now sits under the Standert logo, so "Free those dates" and
+  "Coming soon" no longer run over it.
+- Tests: `tests/back-date-test.php`.
+
 ## 0.39.0: First-time riders go ahead of riders who borrowed before
 
 - **Who goes first** when two or more riders ask for the same bike on overlapping dates: locals, then riders

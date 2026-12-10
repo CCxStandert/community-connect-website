@@ -56,6 +56,7 @@ class CC_Fleet_Bikes {
 	public static function site_fields() {
 		return array(
 			'state'        => 'active',  // active | workshop | soon | retired
+			'back_date'    => '',        // workshop only: the day the bike is expected back (Y-m-d)
 			'show_on_site' => '0',
 			'public_name'  => '',
 			'public_blurb' => '',
@@ -142,6 +143,115 @@ class CC_Fleet_Bikes {
 
 	public static function set( $post_id, $key, $value ) {
 		update_post_meta( $post_id, '_cc_' . $key, is_string( $value ) ? trim( $value ) : $value );
+		if ( 'state' === $key && 'workshop' !== $value ) {
+			delete_post_meta( $post_id, '_cc_back_date' ); // The back date belongs to a stay in the workshop.
+		}
+	}
+
+	/* ---------------- Back date: when a workshop (or blocked) bike is expected back ---------------- */
+
+	/** 'Y-m-d' when the bike is in the workshop and has a back date, else ''. The date may have passed. */
+	public static function back_date( $post_id ) {
+		if ( 'workshop' !== self::get( $post_id, 'state' ) ) {
+			return '';
+		}
+		$d = (string) self::get( $post_id, 'back_date' );
+		return CC_Fleet_Loans::valid_date( $d ) ? $d : '';
+	}
+
+	/**
+	 * Whether the crew can book this bike for a loan starting on $start: an active bike, or a bike in the
+	 * workshop whose back date hasn't passed and is on or before $start. Riders can only request active bikes.
+	 */
+	public static function crew_can_book( $post_id, $start ) {
+		if ( 'active' === self::get( $post_id, 'state' ) ) {
+			return true;
+		}
+		$back = self::back_date( $post_id );
+		return $back && $back >= CC_Fleet_Settings::today() && $start >= $back;
+	}
+
+	/** "back Thu 17 Dec 2026", "was due back Thu 17 Dec 2026", or ''. */
+	public static function back_label( $post_id ) {
+		$back = self::back_date( $post_id );
+		if ( ! $back ) {
+			return '';
+		}
+		return ( $back < CC_Fleet_Settings::today() ? 'was due back ' : 'back ' ) . wp_date( 'D j M', strtotime( $back . ' 12:00:00' ) );
+	}
+
+	/** Scheduled work that is due, an open bike-shop job or a damaged wheelset: the bike can't come back by itself. */
+	public static function has_open_work( $post_id ) {
+		global $wpdb;
+		if ( CC_Fleet_Records::query( 'maintenance', array( 'where' => array( 'bike_id' => (int) $post_id, 'status' => 'scheduled' ), 'to' => CC_Fleet_Settings::today(), 'limit' => 1 ) ) ) {
+			return true;
+		}
+		if ( class_exists( 'CC_Fleet_Workshop' ) && $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . CC_Fleet_Workshop::table() . " WHERE bike_id = %d AND status NOT IN ('collected','cancelled') LIMIT 1", (int) $post_id ) ) ) {
+			return true;
+		}
+		$ws = class_exists( 'CC_Fleet_Parts' ) ? CC_Fleet_Parts::on_bike( $post_id, 'wheelset' ) : null;
+		return $ws && ! empty( $ws->damaged );
+	}
+
+	/**
+	 * Set the back date ('' clears it). An active bike goes into the workshop state first: that is how the
+	 * crew blocks a bike until a date. Clearing the date on a bike with no open work puts it back in service.
+	 * @return string|WP_Error What happened, in a sentence.
+	 */
+	public static function set_back_date( $post_id, $date, $who = 'crew' ) {
+		$post_id = (int) $post_id;
+		$date    = (string) $date;
+		$state   = self::get( $post_id, 'state' );
+		if ( self::CPT !== get_post_type( $post_id ) || ! in_array( $state, array( 'active', 'workshop' ), true ) ) {
+			return new WP_Error( 'cc_back', 'A back date only works for a bike that is active or in the workshop.' );
+		}
+		if ( '' === $date ) {
+			delete_post_meta( $post_id, '_cc_back_date' );
+			if ( 'workshop' === $state && ! self::has_open_work( $post_id ) ) {
+				self::set( $post_id, 'state', 'active' );
+				CC_Fleet_Install::log( 'bike', $post_id, 'unblocked', 'back in service (' . $who . ')' );
+				return self::label( $post_id ) . ' is back in service.';
+			}
+			CC_Fleet_Install::log( 'bike', $post_id, 'back date cleared', $who );
+			return 'Back date cleared.' . ( 'workshop' === $state ? ' The bike stays in the workshop: work is still open on it.' : '' );
+		}
+		if ( ! CC_Fleet_Loans::valid_date( $date ) || $date < CC_Fleet_Settings::today() ) {
+			return new WP_Error( 'cc_back', 'Pick today or a later date.' );
+		}
+		if ( 'active' === $state ) {
+			self::set( $post_id, 'state', 'workshop' );
+		}
+		update_post_meta( $post_id, '_cc_back_date', $date );
+		CC_Fleet_Install::log( 'bike', $post_id, 'active' === $state ? 'blocked until' : 'back date', $date . ' (' . $who . ')' );
+		$nice = wp_date( 'D j M', strtotime( $date . ' 12:00:00' ) );
+		return 'active' === $state
+			? self::label( $post_id ) . ' is blocked until ' . $nice . '. You can book it for loans that start on or after that day.'
+			: self::label( $post_id ) . ' is expected back on ' . $nice . '. The crew can book it for loans that start on or after that day.';
+	}
+
+	/**
+	 * Daily: a block with no work behind it ends on its date (the bike goes back in service). A bike that is
+	 * still in the workshop the day after its back date gets one note to the crew.
+	 */
+	public static function daily_back() {
+		$today = CC_Fleet_Settings::today();
+		$late  = array();
+		foreach ( self::all_ids() as $id ) {
+			$back = self::back_date( $id );
+			if ( ! $back || $back > $today ) {
+				continue;
+			}
+			if ( ! self::has_open_work( $id ) ) {
+				self::set( $id, 'state', 'active' );
+				CC_Fleet_Install::log( 'bike', $id, 'unblocked', 'the block ended on ' . $back );
+			} elseif ( CC_Fleet_Loans::add_days( $today, -1 ) === $back ) {
+				$late[] = self::label( $id ) . ' was due back ' . wp_date( 'D j M', strtotime( $back . ' 12:00:00' ) );
+			}
+		}
+		if ( $late && class_exists( 'CC_Fleet_Emails' ) ) {
+			CC_Fleet_Emails::wl_crew_note( 'Not back from the workshop: ' . implode( ', ', array_map( function ( $l ) { return strtok( $l, ' ' ); }, $late ) ), 'Past the back date', array_merge( $late, array( 'Until there is a new date, the bike can’t be booked. Ask the shop for one, or set it on the bike in the crew app.' ) ), class_exists( 'CC_Fleet_App' ) ? CC_Fleet_App::url() . '#fleet' : '', 'Open the crew app' );
+		}
+		return $late;
 	}
 
 	/**
@@ -390,6 +500,7 @@ JS;
 			printf( '<option value="%s"%s>%s</option>', esc_attr( $k ), selected( $state, $k, false ), esc_html( $l ) );
 		}
 		echo '</select></label></p>';
+		printf( '<p><label>Back on (estimate)<br><input type="date" name="cc[back_date]" value="%s" style="width:100%%"></label><br><small>For a bike in the workshop, or one you want to block: choose “In the workshop” and a date. From that day the crew can book it again; riders can’t request it until it is Active. A block with no workshop task ends by itself on the date.</small></p>', esc_attr( (string) get_post_meta( $post->ID, '_cc_back_date', true ) ) );
 		printf( '<p><label><input type="checkbox" name="cc[show_on_site]" value="1"%s> Show on the website</label><br><small>Unticked = backend only: the crew can still book, service and track it, but riders can\'t see or request it.</small></p>', checked( self::get( $post->ID, 'show_on_site' ), '1', false ) );
 		printf( '<p><label>Public name<br><input type="text" class="widefat" name="cc[public_name]" value="%s" placeholder="Defaults to the colourway"></label></p>', esc_attr( self::get( $post->ID, 'public_name' ) ) );
 		printf( '<p><label>Tag<br><input type="text" class="widefat" name="cc[public_tag]" value="%s" placeholder="e.g. Repainted 2026"></label><br><small>Optional pink label next to the status.</small></p>', esc_attr( self::get( $post->ID, 'public_tag' ) ) );
@@ -619,6 +730,17 @@ JS;
 		self::record_change( $post_id, $changes, $change );
 		// Status first: moving wheels below may change it (damaged wheels → workshop, good wheels → active).
 		self::set( $post_id, 'state', in_array( $in['state'] ?? '', array( 'active', 'workshop', 'soon', 'retired' ), true ) ? $in['state'] : 'active' );
+		if ( 'workshop' === self::get( $post_id, 'state' ) ) {
+			$back = sanitize_text_field( (string) ( $in['back_date'] ?? '' ) );
+			if ( $back !== (string) get_post_meta( $post_id, '_cc_back_date', true ) ) {
+				if ( CC_Fleet_Loans::valid_date( $back ) ) {
+					update_post_meta( $post_id, '_cc_back_date', $back );
+					CC_Fleet_Install::log( 'bike', $post_id, 'back date', $back . ' (bike page)' );
+				} else {
+					delete_post_meta( $post_id, '_cc_back_date' );
+				}
+			}
+		}
 		$ctx = array( 'date' => $change['date'] ?? '', 'by' => $change['by'] ?? '', 'quiet_target' => true );
 		foreach ( $parts as $ptype => $pid ) {
 			$cur = CC_Fleet_Parts::on_bike( $post_id, $ptype );
@@ -682,6 +804,9 @@ JS;
 				$s = self::state_now( $post_id );
 				$a = 'assigned' === $s ? self::assignment( $post_id ) : null;
 				printf( '<span class="cc-badge cc-badge--%s">%s</span>', esc_attr( $s ), esc_html( $a ? 'Assigned · ' . strtok( $a['name'], ' ' ) : ucfirst( $s ) ) );
+				if ( self::back_label( $post_id ) ) {
+					echo '<br><small>' . esc_html( self::back_label( $post_id ) ) . '</small>';
+				}
 				break;
 			case 'cc_web':
 				echo '1' === self::get( $post_id, 'show_on_site' ) ? '✓ Website' : 'Backend only';
