@@ -56,6 +56,16 @@ Install an SMTP plugin (e.g. WP Mail SMTP) and send through a real mailbox
 - Fleet grids refresh their status pills from the API after load, so full-page caching is safe.
   Don't cache `/wp-json/cc/v1/*` (responses already send `no-store`).
 
+## 0.41.0: Workshop mails go to both sides
+
+The crew and the bike shop now both get an email at each of these steps:
+
+- **A bike is booked in** (the crew sends a job to the shop): the shop gets "New job" as before, the crew now gets
+  "Booked in", with who booked it in and whether the shop could be emailed.
+- **The bike arrives** (marked as received): the crew gets "Arrived at the shop", the shop gets "Received".
+- **A quote is sent**: the crew gets it every time ("Approve quote" above the limit, as before; "Quote … (approved)"
+  within the limit, new), and the shop gets its own quote back as a record.
+
 ## 0.40.0: Back date for workshop bikes, and blocking a bike until a date
 
 - **Back date.** A bike in the workshop can carry the day it is expected back. From that day the crew can book

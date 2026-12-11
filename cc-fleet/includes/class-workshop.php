@@ -272,6 +272,15 @@ class CC_Fleet_Workshop {
 			self::needed_line( $m->bike_id, $needed_note ),
 			'Quotes up to R ' . number_format( self::limit(), 0 ) . ' are approved straight away; above that the crew confirms first.',
 		) );
+		// The crew gets the same news, so both sides have it in their inbox.
+		$by = wp_get_current_user();
+		CC_Fleet_Emails::wl_crew_note( 'Booked in: ' . CC_Fleet_Bikes::label( $m->bike_id ) . ' at ' . CC_Fleet_Handover::shop_name(), 'A bike is booked in at the shop', array_values( array_filter( array(
+			CC_Fleet_Bikes::label( $m->bike_id ) . ' · ' . CC_Fleet_Bikes::get( $m->bike_id, 'model' ) . ' ' . CC_Fleet_Bikes::get( $m->bike_id, 'size' ),
+			wp_strip_all_tags( $problem ?: (string) $m->description ),
+			self::needed_line( $m->bike_id, $needed_note ),
+			$by && $by->exists() ? 'Booked in by ' . $by->display_name . '.' : '',
+			self::shop_emails() ? 'The shop has been emailed.' : 'No bike shop login exists yet, so the shop was not emailed.',
+		) ) ), CC_Fleet_App::url() . '#today', 'Open the crew app' );
 		return $id;
 	}
 
@@ -291,6 +300,9 @@ class CC_Fleet_Workshop {
 				}
 				$line = self::needed_line( $job->bike_id, (string) ( $job->needed_note ?? '' ) );
 				self::set( $job->id, array( 'status' => 'received' ), 'received at the shop · ' . $line );
+				$what = wp_strip_all_tags( (string) $job->problem );
+				CC_Fleet_Emails::wl_crew_note( 'Arrived at the shop: ' . $bike, 'The bike is at ' . CC_Fleet_Handover::shop_name(), array_values( array_filter( array( $bike, $what, $line, 'Next: the shop sends a quote and a date for when it is ready.' ) ) ), CC_Fleet_App::url() . '#today', 'Open the crew app' );
+				self::email_shop( 'Received: ' . $bike, 'The bike is with you', array_values( array_filter( array( $bike, $what, $line, 'Next: send the quote, and tell us when it will be ready.' ) ) ) );
 				return 'Marked as received. ' . $line . '.';
 
 			case 'needed':
@@ -336,7 +348,11 @@ class CC_Fleet_Workshop {
 				self::set( $job->id, array( 'status' => $auto ? 'approved' : 'quoted', 'quote_amount' => $a, 'quote_note' => $note ), 'quote R ' . number_format( $a, 2 ) . ( $auto ? ' (within the limit: approved)' : ' (above the limit: crew to approve)' ) );
 				if ( ! $auto ) {
 					CC_Fleet_Emails::wl_crew_note( 'Approve quote: R ' . number_format( $a, 0 ) . ' · ' . $bike, 'A quote needs your yes', array( $bike, $note, 'R ' . number_format( $a, 2 ) . ' is above the R ' . number_format( self::limit(), 0 ) . ' limit.', 'Approve or decline in the crew app.' ), CC_Fleet_App::url() . '#today', 'Open the crew app' );
+				} else {
+					CC_Fleet_Emails::wl_crew_note( 'Quote: R ' . number_format( $a, 0 ) . ' · ' . $bike . ' (approved)', 'A quote came in', array( $bike, $note, 'R ' . number_format( $a, 2 ) . ' is within the R ' . number_format( self::limit(), 0 ) . ' limit, so it is approved and the shop goes ahead.' ), CC_Fleet_App::url() . '#today', 'Open the crew app' );
 				}
+				// The shop gets its own quote back as a record.
+				self::email_shop( 'Quote sent: R ' . number_format( $a, 0 ) . ' · ' . $bike, $auto ? 'Your quote is approved' : 'Your quote is with the crew', array( $bike, $note, 'R ' . number_format( $a, 2 ), $auto ? 'Within the R ' . number_format( self::limit(), 0 ) . ' limit: go ahead.' : 'Above the R ' . number_format( self::limit(), 0 ) . ' limit: you get an email when the crew says yes.' ) );
 				return $auto ? 'Quote saved and approved (within the R ' . number_format( self::limit(), 0 ) . ' limit). Go ahead.' : 'Quote sent to the crew. You get an email when they say yes.';
 
 			case 'approve':
