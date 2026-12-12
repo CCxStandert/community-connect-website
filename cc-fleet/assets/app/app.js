@@ -77,7 +77,8 @@
       ['cal', 'Calendar', 0],
       ['bikes', 'Bikes', 0],
       ['reqs', 'Requests', x.reqs.length],
-      ['hand', 'Handoffs', 0]
+      ['hand', 'Handoffs', 0],
+      ['stock', 'Stock', (S.stock || []).filter(function (i) { return i.level !== 'ok'; }).length]
     ];
     if (!tabs.some(function (t) { return t[0] === view; })) view = 'today';
     var h = '<header class="cx-top"><div class="cx-top__row"><span class="cx-brand"><img src="' + esc(C.logo) + '" alt="Community Connect"><small>× crew</small></span>' +
@@ -85,7 +86,7 @@
     tabs.forEach(function (t) {
       h += '<button type="button" class="cx-tab" data-go="' + t[0] + '"' + (view === t[0] ? ' aria-current="page"' : '') + '>' + t[1] + (t[2] ? '<span class="n">' + t[2] + '</span>' : '') + '</button>';
     });
-    h += '</nav></header><main>' + ({ today: vToday, cal: vCal, bikes: vBikes, reqs: vReqs, hand: vHand })[view](x) + '</main>';
+    h += '</nav></header><main>' + ({ today: vToday, cal: vCal, bikes: vBikes, reqs: vReqs, hand: vHand, stock: vStock })[view](x) + '</main>';
     h += '<footer class="foot m"><a href="' + esc(C.admin) + 'admin.php?page=cc-fleet">Fleet Manager</a><a href="#" data-reload>Refresh</a><span class="mute">' + esc(C.me) + '</span><a href="' + esc(C.logout) + '">Log out</a></footer>';
     root.innerHTML = h;
   }
@@ -268,6 +269,55 @@
   /* ---------- Bikes ---------- */
   function vBikes() {
     return '<section class="hd"><div><p class="m" style="margin:0 0 8px">[' + S.bikes.length + ' bikes]</p><h1>Bikes</h1></div><p>Tap a bike for its wheels, wax and checks, and what’s booked.</p></section><section class="sec" style="padding-top:0">' + tiles() + '</section>';
+  }
+
+  /* ---------- Stock: what we own, at the base and at the bike shop ---------- */
+  function stockItem(id) { for (var i = 0; i < (S.stock || []).length; i++) if (S.stock[i].id === id) return S.stock[i]; return null; }
+  function vStock() {
+    var st = S.stock || [], shop = S.shop || 'the bike shop', sl = S.sales || {};
+    var low = st.filter(function (i) { return i.level !== 'ok'; }).length;
+    var h = '<section class="hd"><div><p class="m" style="margin:0 0 8px">[' + st.length + (st.length === 1 ? ' item' : ' items') + (low ? ' · ' + low + ' low' : '') + ']</p><h1>Stock</h1></div><p>What we own, at the base and at ' + esc(shop) + '. Tap an item to book it out on a bike, move it or recount it.</p></section>';
+    if (!st.length) return h + '<section class="sec" style="padding-top:0"><p class="mute">No stock yet. Add items in the Fleet Manager under Stock.</p></section>';
+    if (sl.sold > 0) {
+      h += '<section class="sec" style="padding-top:0"><p class="m lab">[Sold by ' + esc(shop) + ']</p><p class="note' + (sl.credit > 0 ? ' wax' : '') + '" style="margin-top:0"><b>' + esc(money(sl.credit)) + '</b> to come off the next repair invoice. Sold so far: ' + esc(money(sl.sold)) + ' · already taken off: ' + esc(money(sl.off)) + '.</p>' +
+        (sl.recent || []).slice(0, 5).map(function (r) { return '<div class="q" style="padding:8px 0"><span>' + r.qty + '× ' + esc(r.name) + (r.note ? ' <span class="m mute">' + esc(r.note) + '</span>' : '') + '</span><span class="m">' + esc(r.when) + ' · ' + esc(money(r.total)) + '</span></div>'; }).join('') + '</section>';
+    }
+    var cats = [], by = {};
+    st.forEach(function (i) { var c = i.cat || 'Other'; if (!by[c]) { by[c] = []; cats.push(c); } by[c].push(i); });
+    cats.sort();
+    cats.forEach(function (c) {
+      h += '<section class="sec" style="padding-top:0"><p class="m lab">[' + esc(c) + ' · ' + by[c].length + ']</p><div class="tiles">' + by[c].map(function (i) {
+        var flag = i.level === 'out' ? 'Out' : i.level === 'low' ? 'Running low' : '';
+        return '<button type="button" class="tile' + (i.level !== 'ok' ? ' workshop' : '') + '" data-stock="' + i.id + '"><span class="m">' + esc(i.art || c) + '</span><b>' + esc(i.name) + '</b>' +
+          (flag ? '<span class="m due">' + flag + '</span>' : '') + (i.sell ? '<span class="m">For sale · ' + esc(money(i.price)) + '</span>' : '') +
+          '<span class="st">Base ' + i.base + ' · Shop ' + i.shop + '</span></button>';
+      }).join('') + '</div></section>';
+    });
+    return h;
+  }
+  function stockSheet(id) {
+    var i = stockItem(id); if (!i) return;
+    var shop = S.shop || 'the bike shop';
+    var h = '<p class="m">[Stock' + (i.art ? ' · art. no. ' + esc(i.art) : '') + ']</p><h2>' + esc(i.name) + '</h2>' +
+      '<dl class="kv"><dt class="m">At the base</dt><dd><b>' + i.base + '</b></dd><dt class="m">At ' + esc(shop) + '</dt><dd><b>' + i.shop + '</b></dd><dt class="m">Minimum</dt><dd>' + (i.min || 'none') + (i.level === 'low' ? ' · running low' : i.level === 'out' ? ' · out' : '') + '</dd>' +
+      (i.sell ? '<dt class="m">For sale</dt><dd>' + esc(money(i.price)) + ' each · the shop may sell ' + i.can + (i.keep ? ' and keeps ' + i.keep + ' for our bikes' : '') + '</dd>' : '') +
+      (i.notes ? '<dt class="m">Notes</dt><dd>' + esc(i.notes) + '</dd>' : '') + '</dl>';
+    if (i.base + i.shop > 0) {
+      h += '<p class="m" style="margin:0">[Used on a bike]</p>' +
+        '<select data-st-bike><option value="0">Which bike?</option>' + S.bikes.map(function (b) { return '<option value="' + b.id + '">' + esc((b.cc + ' ' + b.model + ' ' + b.size).trim()) + '</option>'; }).join('') + '<option value="0">No bike: lost, given away or used elsewhere</option></select>' +
+        '<div class="row" style="margin-top:10px"><input type="number" data-st-qty min="1" max="' + Math.max(i.base, i.shop) + '" value="1" inputmode="numeric" aria-label="How many" style="width:84px;margin:0;text-align:center">' +
+        '<select data-st-place aria-label="Taken from" style="flex:1;margin:0;min-width:160px">' + (i.base ? '<option value="base">from the base (' + i.base + ')</option>' : '') + (i.shop ? '<option value="shop">from the bike shop (' + i.shop + ')</option>' : '') + '</select></div>' +
+        '<input type="text" data-st-note maxlength="120" placeholder="Note (optional), e.g. new chain after 3,000 km">' +
+        '<div class="acts"><button class="b1" data-stock-do="use" data-id="' + i.id + '">Book it out</button></div>';
+      h += '<p class="m" style="margin:18px 0 0">[Move]</p><div class="row" style="margin-top:10px"><input type="number" data-st-move min="1" value="1" inputmode="numeric" aria-label="How many to move" style="width:84px;margin:0;text-align:center">' +
+        '<button class="b2 small" data-stock-do="to_shop" data-id="' + i.id + '"' + (i.base ? '' : ' disabled') + '>To the bike shop</button>' +
+        '<button class="b2 small" data-stock-do="to_base" data-id="' + i.id + '"' + (i.shop ? '' : ' disabled') + '>Back to the base</button></div>';
+    }
+    h += '<p class="m" style="margin:18px 0 0">[Recount · what is really there]</p><div class="row" style="margin-top:10px"><label class="m">Base <input type="number" data-st-cb min="0" value="' + i.base + '" inputmode="numeric" style="width:84px;margin:0 0 0 6px;text-align:center"></label>' +
+      '<label class="m">Shop <input type="number" data-st-cs min="0" value="' + i.shop + '" inputmode="numeric" style="width:84px;margin:0 0 0 6px;text-align:center"></label>' +
+      '<button class="b2 small" data-stock-do="count" data-id="' + i.id + '">Save the count</button></div>' +
+      '<p class="m mute" style="margin:14px 0 0"><a href="' + esc(C.admin) + 'admin.php?page=cc-fleet-record&kind=stock&id=' + i.id + '">Price, minimum and history in the Fleet Manager</a></p>';
+    sheet(h);
   }
 
   /* ---------- Requests ---------- */
@@ -514,7 +564,7 @@
   }
 
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-go],[data-loan],[data-bike],[data-close],[data-do],[data-cal],[data-reload],[data-handover],[data-check],[data-yn],[data-star],[data-check-go],[data-ask-decline],[data-ask-extend],[data-case],[data-case-do],[data-job],[data-job-do]');
+    var t = e.target.closest('[data-go],[data-loan],[data-bike],[data-close],[data-do],[data-cal],[data-reload],[data-handover],[data-check],[data-yn],[data-star],[data-check-go],[data-ask-decline],[data-ask-extend],[data-case],[data-case-do],[data-job],[data-job-do],[data-stock],[data-stock-do]');
     if (!t) { if (e.target === sheetEl) close(); return; }
     var ds = t.dataset;
     if (ds.go) { e.preventDefault(); view = ds.go; history.replaceState(null, '', '#' + view); render(); window.scrollTo(0, 0); return; }
@@ -526,6 +576,17 @@
     if (ds.askExtend) return extendSheet(+ds.askExtend);
     if (ds.case) return caseSheet(+ds.case);
     if (ds.job) return jobSheet(+ds.job);
+    if (ds.stock) return stockSheet(+ds.stock);
+    if (ds.stockDo) {
+      var q = function (sel) { var el = document.querySelector(sel); return el ? el.value : ''; };
+      if (ds.stockDo === 'use') {
+        var sb = document.querySelector('[data-st-bike]');
+        if (sb && sb.selectedIndex === 0) { toast('Pick the bike first (or “No bike”).', true); sb.focus(); return; }
+        return run({ do: 'stock_use', id: +ds.id, qty: +q('[data-st-qty]'), place: q('[data-st-place]'), bike: +q('[data-st-bike]'), note: q('[data-st-note]') }, t);
+      }
+      if (ds.stockDo === 'count') return run({ do: 'stock_count', id: +ds.id, base: q('[data-st-cb]'), shop: q('[data-st-cs]') }, t);
+      return run({ do: 'stock_move', id: +ds.id, qty: +q('[data-st-move]'), to: ds.stockDo === 'to_shop' ? 'shop' : 'base' }, t);
+    }
     if (ds.jobDo) {
       var jn = document.querySelector(ds.jobDo === 'needed' ? '[data-job-needed]' : '[data-job-note]');
       return run({ id: +ds.id, do: ds.jobDo, note: jn ? jn.value : '' }, t, C.shopRest + 'action');

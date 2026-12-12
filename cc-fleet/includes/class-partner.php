@@ -232,12 +232,12 @@ class CC_Fleet_Partner {
 			echo '<p class="cc-empty">Nothing here.</p>';
 			return;
 		}
-		echo '<table class="widefat striped cc-table"><thead><tr><th style="width:24px"></th><th>Item</th><th>Category</th><th>In stock</th><th>Minimum</th><th>Level</th><th>Kept at</th></tr></thead><tbody>';
+		echo '<table class="widefat striped cc-table"><thead><tr><th style="width:24px"></th><th>Item</th><th>Category</th><th>At our base</th><th>At the bike shop</th><th>Minimum</th><th>Level</th></tr></thead><tbody>';
 		foreach ( $rows as $s ) {
 			$lvl = CC_Fleet_Records::stock_level( $s );
-			printf( '<tr><td><span class="cc-dot" style="background:%s"></span></td><td><strong>%s</strong>%s</td><td>%s</td><td><strong>%d</strong></td><td>%d</td><td><span class="cc-badge cc-badge--stock-%s">%s</span></td><td>%s</td></tr>',
-				esc_attr( $s->color ?: '#D3C8B4' ), esc_html( $s->name ), $s->notes ? '<br><small class="cc-muted">' . esc_html( wp_trim_words( (string) $s->notes, 14 ) ) . '</small>' : '', esc_html( $s->category ),
-				(int) $s->quantity, (int) $s->min_qty, esc_attr( $lvl ), esc_html( array( 'ok' => 'Good', 'low' => 'Low', 'out' => 'Out' )[ $lvl ] ), esc_html( 'shop' === $s->location ? 'The bike shop' : 'Our base' ) ); // phpcs:ignore -- escaped above.
+			printf( '<tr><td><span class="cc-dot" style="background:%s"></span></td><td><strong>%s</strong>%s%s</td><td>%s</td><td><strong>%d</strong></td><td><strong>%d</strong></td><td>%d</td><td><span class="cc-badge cc-badge--stock-%s">%s</span></td></tr>',
+				esc_attr( $s->color ?: '#D3C8B4' ), esc_html( $s->name ), $s->art_no ? ' <small class="cc-muted">' . esc_html( $s->art_no ) . '</small>' : '', $s->notes ? '<br><small class="cc-muted">' . esc_html( wp_trim_words( (string) $s->notes, 14 ) ) . '</small>' : '', esc_html( $s->category ),
+				CC_Fleet_Records::at_base( $s ), CC_Fleet_Records::at_shop( $s ), (int) $s->min_qty, esc_attr( $lvl ), esc_html( array( 'ok' => 'Good', 'low' => 'Low', 'out' => 'Out' )[ $lvl ] ) ); // phpcs:ignore -- escaped above.
 		}
 		echo '</tbody></table>';
 	}

@@ -92,6 +92,12 @@ class CC_Fleet_Install {
 			if ( $from && $from < 20 ) {
 				CC_Fleet_Parts::mount_existing(); // Tyres on a bike are mounted on its wheelset, so they move together.
 			}
+			if ( $from < 29 ) {
+				CC_Fleet_Stock::ensure_columns(); // Stock in two places, prices and the sales credit.
+			}
+			if ( $from && $from < 29 ) {
+				CC_Fleet_Stock::migrate_places(); // Stock: "kept at the bike shop" becomes a number of pieces on the shop's shelf.
+			}
 			update_option( 'cc_fleet_db_version', CC_FLEET_DB_VERSION, false );
 		}
 	}
@@ -210,6 +216,7 @@ class CC_Fleet_Install {
 		CC_Fleet_Returns::create_table( $c ); // Return check-ins (rider rating, bike condition).
 		CC_Fleet_Handover::create_tables( $c ); // Handover checks + repair / settlement cases.
 		CC_Fleet_Workshop::create_table( $c ); // Bike shop jobs.
+		CC_Fleet_Stock::create_table( $c );    // What the bike shop sold from our stock.
 	}
 
 	public static function add_roles() {

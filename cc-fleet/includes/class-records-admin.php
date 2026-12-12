@@ -147,18 +147,45 @@ class CC_Fleet_Records_Admin {
 			echo '<p class="cc-empty">Nothing here.</p>';
 			return;
 		}
-		echo '<table class="widefat striped cc-table"><thead><tr><th style="width:24px"></th><th>Item</th><th>Category</th><th>In stock</th><th>Minimum</th><th>Level</th><th></th></tr></thead><tbody>';
+		$shop = CC_Fleet_Handover::shop_name();
+		echo '<table class="widefat striped cc-table"><thead><tr><th style="width:24px"></th><th>Item</th><th>Category</th><th>At the base</th><th>At ' . esc_html( $shop ) . '</th><th>Minimum</th><th>For sale</th><th>Level</th><th></th></tr></thead><tbody>';
+		$sum = array( 'base' => 0, 'shop' => 0 );
 		foreach ( $rows as $s ) {
-			$lvl = CC_Fleet_Records::stock_level( $s );
-			$adj = function ( $d ) use ( $s ) {
-				return sprintf( '<a class="button button-small" href="%s" aria-label="%s">%s</a>', esc_url( self::action_url( 'stock_adjust', array( 'id' => $s->id, 'delta' => $d ), 'cc_fleet_stock_adjust_' . $s->id ) ), $d > 0 ? 'Add one' : 'Use one', $d > 0 ? '+1' : '−1' );
+			$lvl  = CC_Fleet_Records::stock_level( $s );
+			$base = CC_Fleet_Records::at_base( $s );
+			$at   = CC_Fleet_Records::at_shop( $s );
+			$sum['base'] += $base;
+			$sum['shop'] += $at;
+			$adj = function ( $d, $place ) use ( $s ) {
+				return sprintf( '<a class="button button-small" href="%s" aria-label="%s">%s</a>', esc_url( self::action_url( 'stock_adjust', array( 'id' => $s->id, 'delta' => $d, 'place' => $place ), 'cc_fleet_stock_adjust_' . $s->id ) ), ( $d > 0 ? 'Add one ' : 'Use one ' ) . ( 'shop' === $place ? 'at the bike shop' : 'at the base' ), $d > 0 ? '+1' : '−1' );
 			};
-			printf( '<tr><td><span class="cc-dot" style="background:%s"></span></td><td><strong>%s</strong>%s</td><td>%s</td><td class="cc-qty">%s <strong>%d</strong> %s</td><td>%d</td><td><span class="cc-badge cc-badge--stock-%s">%s</span></td><td><a class="button" href="%s">Edit</a></td></tr>',
-				esc_attr( $s->color ?: '#D3C8B4' ), esc_html( $s->name ), $s->notes ? '<br><small class="cc-muted">' . esc_html( wp_trim_words( $s->notes, 14 ) ) . '</small>' : '', esc_html( $s->category ),
-				$adj( -1 ), (int) $s->quantity, $adj( 1 ), (int) $s->min_qty, esc_attr( $lvl ), esc_html( array( 'ok' => 'Good', 'low' => 'Low', 'out' => 'Out' )[ $lvl ] ),
+			$sale = 'yes' === $s->sell
+				? ( (float) $s->price_zar > 0 ? 'R ' . esc_html( number_format( (float) $s->price_zar, 0 ) ) . '<br><small class="cc-muted">' . (int) CC_Fleet_Records::can_sell( $s ) . ' can go' . ( (int) $s->sale_keep ? ', keep ' . (int) $s->sale_keep : '' ) . '</small>' : '<span class="cc-muted">no price yet</span>' )
+				: '<span class="cc-muted">—</span>';
+			printf( '<tr><td><span class="cc-dot" style="background:%s"></span></td><td><strong>%s</strong>%s%s</td><td>%s</td><td class="cc-qty">%s <strong>%d</strong> %s</td><td class="cc-qty">%s <strong>%d</strong> %s</td><td>%d</td><td>%s</td><td><span class="cc-badge cc-badge--stock-%s">%s</span></td><td><a class="button" href="%s">Edit</a></td></tr>',
+				esc_attr( $s->color ?: '#D3C8B4' ), esc_html( $s->name ), $s->art_no ? ' <small class="cc-muted">' . esc_html( $s->art_no ) . '</small>' : '', $s->notes ? '<br><small class="cc-muted">' . esc_html( wp_trim_words( $s->notes, 14 ) ) . '</small>' : '', esc_html( $s->category ),
+				$adj( -1, 'base' ), $base, $adj( 1, 'base' ), $adj( -1, 'shop' ), $at, $adj( 1, 'shop' ), (int) $s->min_qty, $sale, esc_attr( $lvl ), esc_html( array( 'ok' => 'Good', 'low' => 'Low', 'out' => 'Out' )[ $lvl ] ),
 				esc_url( self::url( 'cc-fleet-record', array( 'kind' => 'stock', 'id' => $s->id ) ) ) ); // phpcs:ignore
 		}
-		echo '</tbody></table><p class="cc-muted">−1 / +1 are logged with your name, so you can see who took what.</p>';
+		printf( '</tbody><tfoot><tr><th colspan="3">%d items</th><th>%d</th><th>%d</th><th colspan="4">%d pieces in total</th></tr></tfoot></table>', count( $rows ), $sum['base'], $sum['shop'], $sum['base'] + $sum['shop'] );
+		echo '<p class="cc-muted">−1 / +1 are logged with your name, so you can see who took what. To move pieces between the base and the shop, or to book them out on a bike, use Stock in the crew app.</p>';
+		self::sales_panel();
+	}
+
+	/** What the bike shop sold from our stock, and how much of it still has to come off a repair invoice. */
+	private static function sales_panel() {
+		$sales = CC_Fleet_Stock::sales( 30 );
+		if ( ! $sales ) {
+			return;
+		}
+		$shop = CC_Fleet_Handover::shop_name();
+		echo '<section class="cc-card"><h2>Sold by ' . esc_html( $shop ) . '</h2>';
+		printf( '<p><strong>%s</strong> still to come off a repair invoice. Sold so far: %s · already taken off: %s.</p>', esc_html( CC_Fleet_Stock::money( CC_Fleet_Stock::credit() ) ), esc_html( CC_Fleet_Stock::money( CC_Fleet_Stock::sold_total() ) ), esc_html( CC_Fleet_Stock::money( CC_Fleet_Stock::taken_off() ) ) );
+		echo '<table class="widefat striped cc-table"><thead><tr><th>Date</th><th>Item</th><th>Qty</th><th>Each</th><th>Total</th><th>Note</th></tr></thead><tbody>';
+		foreach ( $sales as $s ) {
+			printf( '<tr><td>%s</td><td>%s</td><td>%d</td><td>%s</td><td>%s</td><td>%s</td></tr>', esc_html( mysql2date( 'j M Y', $s->created_at ) ), esc_html( $s->name ), (int) $s->qty, esc_html( CC_Fleet_Stock::money( $s->price ) ), esc_html( CC_Fleet_Stock::money( $s->total ) ), esc_html( $s->note ) );
+		}
+		echo '</tbody></table></section>';
 	}
 
 	private static function list_events() {
@@ -263,6 +290,10 @@ class CC_Fleet_Records_Admin {
 			if ( isset( $f[2] ) && is_string( $f[2] ) ) {
 				echo '<p class="description">' . esc_html( $f[2] ) . '</p>';
 			}
+			if ( 'stock' === $kind && 'price_zar' === $key && $rec && (float) $rec->cost_eur > 0 ) {
+				// The sum behind the default price, so a price typed in by hand can be compared with it.
+				printf( '<p class="description">Our cost € %s × R %s + %d%% = <strong>R %s</strong> (rounded up to the next R 5).</p>', esc_html( number_format( (float) $rec->cost_eur, 2 ) ), esc_html( (string) CC_Fleet_Settings::get( 'eur_zar' ) ), (int) CC_Fleet_Settings::get( 'stock_markup' ), esc_html( number_format( CC_Fleet_Records::price_from_cost( $rec->cost_eur ), 0 ) ) );
+			}
 			echo '</td></tr>';
 		}
 		if ( 'maintenance' === $kind ) {
@@ -323,6 +354,9 @@ class CC_Fleet_Records_Admin {
 				break;
 			case 'number':
 				printf( '<input type="number" id="%s" name="%s" value="%s" step="%s" style="width:120px">', esc_attr( $id ), esc_attr( $key ), esc_attr( null === $v || '' === $v ? '' : (string) ( 'cost' === $key ? $v : (int) $v ) ), 'cost' === $key ? '0.01' : '1' );
+				break;
+			case 'money':
+				printf( '<input type="text" inputmode="decimal" id="%s" name="%s" value="%s" style="width:120px">', esc_attr( $id ), esc_attr( $key ), esc_attr( (float) $v > 0 ? number_format( (float) $v, 2, '.', '' ) : '' ) );
 				break;
 			default:
 				printf( '<input type="%s" id="%s" name="%s" value="%s" class="%s">', esc_attr( $f[1] ), esc_attr( $id ), esc_attr( $key ), esc_attr( (string) $v ), 'color' === $f[1] || 'date' === $f[1] ? '' : 'regular-text' );
@@ -459,9 +493,10 @@ class CC_Fleet_Records_Admin {
 		$id = (int) ( $_GET['id'] ?? 0 );
 		self::guard( 'cc_fleet_stock_adjust_' . $id );
 		$delta = (int) ( $_GET['delta'] ?? 0 ) > 0 ? 1 : -1;
-		CC_Fleet_Records::adjust_stock( $id, $delta );
+		$place = 'shop' === sanitize_key( $_GET['place'] ?? '' ) ? 'shop' : 'base';
+		CC_Fleet_Records::adjust_stock( $id, $delta, '', $place );
 		$item = CC_Fleet_Records::get( 'stock', $id );
-		self::back( wp_get_referer() ?: self::url( 'cc-fleet-stock' ), esc_html( sprintf( '%s: now %d.', $item->name ?? 'Item', $item->quantity ?? 0 ) ) );
+		self::back( wp_get_referer() ?: self::url( 'cc-fleet-stock' ), esc_html( $item ? sprintf( '%s: now %d at the base, %d at the bike shop.', $item->name, CC_Fleet_Records::at_base( $item ), CC_Fleet_Records::at_shop( $item ) ) : 'Item not found.' ) );
 	}
 
 	public static function handle_maint_done() {
@@ -510,7 +545,7 @@ class CC_Fleet_Records_Admin {
 		echo '<form class="cc-card" method="post" enctype="multipart/form-data" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		wp_nonce_field( 'cc_fleet_import' );
 		echo '<input type="hidden" name="action" value="cc_fleet_record_import"><h2>Workshop, stock, events, notes</h2>';
-		echo '<p>One CSV per section, with the field names as columns (e.g. stock: <code>name, category, quantity, min_qty, color</code>; events: <code>name, type, start_date, end_date, location, description, image_url, link</code>; workshop: <code>bike_id (CC-12), type, status, work_date, cost, technician, description</code>; notes: <code>title, category, content, status</code>). Rows already there are skipped. Importing events also links loans that mention them.</p>';
+		echo '<p>One CSV per section, with the field names as columns (e.g. stock: <code>name, art_no, category, quantity, qty_shop, min_qty, cost_eur, sell, price_zar, sale_keep</code>; events: <code>name, type, start_date, end_date, location, description, image_url, link</code>; workshop: <code>bike_id (CC-12), type, status, work_date, cost, technician, description</code>; notes: <code>title, category, content, status</code>). Rows already there are skipped. Importing events also links loans that mention them.</p>';
 		echo '<p><select name="kind" required><option value="">What is in the file?</option>';
 		foreach ( CC_Fleet_Records::kinds() as $k => $l ) {
 			printf( '<option value="%s">%s</option>', esc_attr( $k ), esc_html( $l ) );

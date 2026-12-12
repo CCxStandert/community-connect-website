@@ -398,6 +398,8 @@ class CC_Fleet_App {
 			'limit'   => CC_Fleet_Workshop::limit(),
 			'shop'    => CC_Fleet_Handover::shop_name(),
 			'pay'     => CC_Fleet_Pay::available(),
+			'stock'   => array_map( array( 'CC_Fleet_Stock', 'row' ), CC_Fleet_Stock::all() ),
+			'sales'   => CC_Fleet_Stock::sales_state(),
 		) );
 	}
 
@@ -485,6 +487,23 @@ class CC_Fleet_App {
 			case 'unblock':
 				// Block a bike until a date (or give a workshop bike its back date); unblock clears it.
 				$res = CC_Fleet_Bikes::set_back_date( $id, 'block' === $do ? sanitize_text_field( (string) $req->get_param( 'date' ) ) : '' );
+				if ( is_wp_error( $res ) ) {
+					return self::fail( $res->get_error_message() );
+				}
+				$msg = $res;
+				break;
+
+			case 'stock_use':
+			case 'stock_move':
+			case 'stock_count':
+				// Stock: book pieces out on a bike, move them between the base and the bike shop, or recount.
+				if ( 'stock_use' === $do ) {
+					$res = CC_Fleet_Stock::use_on( $id, (int) $req->get_param( 'qty' ), sanitize_key( (string) $req->get_param( 'place' ) ), absint( $req->get_param( 'bike' ) ), (string) $req->get_param( 'note' ) );
+				} elseif ( 'stock_move' === $do ) {
+					$res = CC_Fleet_Stock::move( $id, (int) $req->get_param( 'qty' ), sanitize_key( (string) $req->get_param( 'to' ) ) );
+				} else {
+					$res = CC_Fleet_Stock::recount( $id, $req->get_param( 'base' ), $req->get_param( 'shop' ) );
+				}
 				if ( is_wp_error( $res ) ) {
 					return self::fail( $res->get_error_message() );
 				}

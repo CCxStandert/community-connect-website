@@ -56,6 +56,34 @@ Install an SMTP plugin (e.g. WP Mail SMTP) and send through a real mailbox
 - Fleet grids refresh their status pills from the API after load, so full-page caching is safe.
   Don't cache `/wp-json/cc/v1/*` (responses already send `no-store`).
 
+## 0.42.0: Stock in two places, and the bike shop can sell
+
+Every stock item now has pieces in two places: **at our base** and **on the bike shop's shelf**. The
+total is still one number; "of these, at the bike shop" says how many are at the shop. An item that
+used to be "kept at the bike shop" moves to the shelf as a whole on upgrade.
+
+- **Stock item**: article number, our cost per piece (€), and the selling side: "May the bike shop
+  sell it?", a selling price (R), how many to keep back for our bikes, and a line for what it costs
+  elsewhere in South Africa. An item for sale with no price gets our cost × the rand rate + the markup,
+  rounded up to the next R 5 (Settings: "Stock: rand per euro" 18.89, "Stock: markup" 30%).
+- **Bike shop** (workshop view): sees only its own shelf. Items for sale show the price and how many
+  may go; tapping one opens "Sold" (how many, price each, note). The pieces come off the shelf, the
+  crew gets a mail, and the money builds up as a credit the shop holds. The shop never sees our cost.
+  It cannot sell into the pieces we keep back.
+- **The credit comes off a repair invoice**: when the shop marks a job fixed, "Take off for Community
+  Connect parts you sold" is filled in with what it holds (never more than the invoice). The expense
+  is booked with what is left to pay; the note says how much was taken off. A cancelled job gives the
+  credit back.
+- **Crew app → Stock** (new tab, with the number of low items): every item with "Base n · Shop n". Tap
+  one to book pieces out on a bike (it lands in the bike's history), move pieces between the base and
+  the shop, or recount both places. Sales and the open credit are at the top.
+- **Fleet Manager → Stock**: columns for both places with −1 / +1 each, the price and how many can go,
+  and "Sold by the bike shop" under the list. The Fleet viewer sees both places too.
+- One mail to the crew when an item drops from good to low or out, whoever took the piece.
+- Import: the stock CSV takes `art_no, qty_shop, cost_eur, sell, price_zar, sale_keep, market`.
+- Database version 29: new columns on the stock and shop-job tables, new table `cc_stock_sales`.
+- New test: `tests/stock-test.php` (42 checks).
+
 ## 0.41.0: Workshop mails go to both sides
 
 The crew and the bike shop now both get an email at each of these steps:

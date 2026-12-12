@@ -117,10 +117,16 @@ class CC_Fleet_Records {
 			case 'stock':
 				return array(
 					'name'      => array( 'Item', 'text' ),
+					'art_no'    => array( 'Article no.', 'text', 'The supplier’s number, e.g. Standert 107943.' ),
 					'category'  => array( 'Category', 'text' ),
-					'quantity'  => array( 'Quantity', 'number' ),
+					'quantity'  => array( 'In stock (both places together)', 'number' ),
+					'qty_shop'  => array( 'Of these, at the bike shop', 'number', 'The rest is at our base. The bike shop sees and uses only what is at the shop.' ),
 					'min_qty'   => array( 'Minimum level', 'number', 'Flagged as low when stock is at or below 1.5× this' ),
-					'location'  => array( 'Kept at', 'select', array( 'base' => 'Our base', 'shop' => 'The bike shop (they use it on our bikes)' ) ),
+					'cost_eur'  => array( 'Our cost per piece (€)', 'money' ),
+					'sell'      => array( 'May the bike shop sell it?', 'select', array( 'no' => 'No: for our bikes only', 'yes' => 'Yes: the bike shop may sell it' ) ),
+					'price_zar' => array( 'Selling price per piece (R)', 'money', 'What the customer pays. Left empty on an item for sale: our cost + the markup from the settings.' ),
+					'sale_keep' => array( 'Keep back for our bikes', 'number', 'The bike shop can sell until this many are left on its shelf.' ),
+					'market'    => array( 'Price elsewhere in South Africa', 'text', 'For comparison only, e.g. “R 250–450 online”.' ),
 					'color'     => array( 'Colour tag', 'color' ),
 					'image_url' => array( 'Image URL', 'url' ),
 					'notes'     => array( 'Notes', 'textarea' ),
@@ -228,6 +234,13 @@ class CC_Fleet_Records {
 			quantity int(11) NOT NULL DEFAULT 0,
 			min_qty int(11) NOT NULL DEFAULT 0,
 			location varchar(10) NOT NULL DEFAULT 'base',
+			art_no varchar(40) NOT NULL DEFAULT '',
+			qty_shop int(11) NOT NULL DEFAULT 0,
+			cost_eur decimal(10,2) NOT NULL DEFAULT 0,
+			sell varchar(3) NOT NULL DEFAULT 'no',
+			price_zar decimal(10,2) NOT NULL DEFAULT 0,
+			sale_keep int(11) NOT NULL DEFAULT 0,
+			market varchar(190) NOT NULL DEFAULT '',
 			color varchar(9) NOT NULL DEFAULT '',
 			image_url varchar(500) NOT NULL DEFAULT '',
 			notes text NULL,
@@ -343,7 +356,8 @@ class CC_Fleet_Records {
 				case 'textarea': $v = sanitize_textarea_field( $v ); break;
 				case 'url':      $v = esc_url_raw( $v ); break;
 				// Cost, quantity and minimum are NOT NULL columns: an empty field is 0 (MySQL strict mode refuses NULL there).
-				case 'number':   $v = '' === $v || null === $v ? ( in_array( $key, array( 'cost', 'quantity', 'min_qty' ), true ) ? 0 : null ) : ( 'cost' === $key ? round( (float) str_replace( ',', '.', (string) $v ), 2 ) : (int) $v ); break;
+				case 'number':   $v = '' === $v || null === $v ? ( in_array( $key, array( 'cost', 'quantity', 'min_qty', 'qty_shop', 'sale_keep' ), true ) ? 0 : null ) : ( 'cost' === $key ? round( (float) str_replace( ',', '.', (string) $v ), 2 ) : (int) $v ); break;
+				case 'money':    $v = max( 0, round( (float) str_replace( array( 'R', '€', ' ', ',' ), array( '', '', '', '.' ), (string) $v ), 2 ) ); break;
 				case 'date':     $v = CC_Fleet_Import::date( (string) $v ) ?: null; break;
 				case 'bike':     $v = (int) $v; break;
 				case 'color':    $v = preg_match( '/^#[0-9a-f]{3,8}$/i', (string) $v ) ? $v : ''; break;
@@ -371,6 +385,9 @@ class CC_Fleet_Records {
 		}
 		if ( 'maintenance' === $kind && empty( $row['work_date'] ) && ! $id ) {
 			$row['work_date'] = CC_Fleet_Settings::today();
+		}
+		if ( 'stock' === $kind ) {
+			$row = self::stock_rules( $row, $id ? self::get( 'stock', $id ) : null );
 		}
 		$row['updated_at'] = current_time( 'mysql' );
 		if ( $id ) {
@@ -406,10 +423,86 @@ class CC_Fleet_Records {
 		return (int) $item->min_qty > 0 && (int) $item->quantity <= 1.5 * (int) $item->min_qty ? 'low' : 'ok';
 	}
 
-	public static function adjust_stock( $id, $delta, $reason = '' ) {
+	/**
+	 * Stock lives in two places: `quantity` is everything we own, `qty_shop` is the part of it on the
+	 * bike shop's shelf. The rest is at our base.
+	 */
+	public static function at_shop( $item ) {
+		return max( 0, min( (int) $item->quantity, (int) ( $item->qty_shop ?? 0 ) ) );
+	}
+
+	public static function at_base( $item ) {
+		return max( 0, (int) $item->quantity - self::at_shop( $item ) );
+	}
+
+	/** How many the bike shop may still sell: what is on its shelf, less what we keep back for our bikes. */
+	public static function can_sell( $item ) {
+		if ( 'yes' !== ( $item->sell ?? 'no' ) || (float) ( $item->price_zar ?? 0 ) <= 0 ) {
+			return 0;
+		}
+		return max( 0, self::at_shop( $item ) - (int) ( $item->sale_keep ?? 0 ) );
+	}
+
+	/** Our cost plus the markup, in rand, rounded up to the next R 5. 0 when we don't know the cost. */
+	public static function price_from_cost( $cost_eur ) {
+		$rate = (float) CC_Fleet_Settings::get( 'eur_zar' );
+		$up   = (float) CC_Fleet_Settings::get( 'stock_markup' );
+		if ( (float) $cost_eur <= 0 || $rate <= 0 ) {
+			return 0.0;
+		}
+		return (float) ( ceil( (float) $cost_eur * $rate * ( 1 + $up / 100 ) / 5 ) * 5 );
+	}
+
+	/** Keeps a stock row sane on save: the shop never holds more than we own, and an item for sale gets a price. */
+	private static function stock_rules( array $row, $old ) {
+		$total = array_key_exists( 'quantity', $row ) ? (int) $row['quantity'] : (int) ( $old->quantity ?? 0 );
+		if ( array_key_exists( 'quantity', $row ) ) {
+			$row['quantity'] = max( 0, $total );
+		}
+		if ( array_key_exists( 'qty_shop', $row ) ) {
+			$row['qty_shop'] = max( 0, min( max( 0, $total ), (int) $row['qty_shop'] ) );
+		} elseif ( $old && (int) $old->qty_shop > max( 0, $total ) ) {
+			$row['qty_shop'] = max( 0, $total );
+		}
+		$sell  = $row['sell'] ?? ( $old->sell ?? 'no' );
+		$price = array_key_exists( 'price_zar', $row ) ? (float) $row['price_zar'] : (float) ( $old->price_zar ?? 0 );
+		$cost  = array_key_exists( 'cost_eur', $row ) ? (float) $row['cost_eur'] : (float) ( $old->cost_eur ?? 0 );
+		if ( 'yes' === $sell && $price <= 0 && $cost > 0 ) {
+			$row['price_zar'] = self::price_from_cost( $cost );
+		}
+		return $row;
+	}
+
+	/**
+	 * Add or take pieces. $place is where: 'base' (default) or 'shop'.
+	 * Taking from the base never eats into what is on the shop's shelf, and the other way round.
+	 */
+	public static function adjust_stock( $id, $delta, $reason = '', $place = 'base' ) {
 		global $wpdb;
-		$wpdb->query( $wpdb->prepare( 'UPDATE ' . self::table( 'stock' ) . ' SET quantity = GREATEST(0, quantity + %d), updated_at = %s WHERE id = %d', (int) $delta, current_time( 'mysql' ), (int) $id ) );
-		CC_Fleet_Install::log( 'stock', $id, $delta > 0 ? 'added' : 'used', sprintf( '%+d %s', $delta, $reason ) );
+		$t = self::table( 'stock' );
+		$d = (int) $delta;
+		if ( 'shop' === $place ) {
+			// Both the shelf and the total move; neither goes below what the shelf holds.
+			$wpdb->query( $wpdb->prepare( "UPDATE $t SET quantity = GREATEST(0, quantity + GREATEST(%d, -qty_shop)), qty_shop = GREATEST(0, qty_shop + %d), updated_at = %s WHERE id = %d", $d, $d, current_time( 'mysql' ), (int) $id ) );
+		} else {
+			$wpdb->query( $wpdb->prepare( "UPDATE $t SET quantity = GREATEST(qty_shop, quantity + %d), updated_at = %s WHERE id = %d", $d, current_time( 'mysql' ), (int) $id ) );
+		}
+		CC_Fleet_Install::log( 'stock', $id, $d > 0 ? 'added' : 'used', trim( sprintf( '%+d %s', $d, 'shop' === $place ? 'at the bike shop' : 'at the base' ) . ( '' !== $reason ? ' · ' . $reason : '' ) ) );
+	}
+
+	/** Move pieces between our base and the bike shop. $to is 'shop' or 'base'. Returns how many moved. */
+	public static function move_stock( $id, $n, $to ) {
+		global $wpdb;
+		$item = self::get( 'stock', $id );
+		if ( ! $item ) {
+			return 0;
+		}
+		$n = max( 0, min( (int) $n, 'shop' === $to ? self::at_base( $item ) : self::at_shop( $item ) ) );
+		if ( $n ) {
+			$wpdb->update( self::table( 'stock' ), array( 'qty_shop' => self::at_shop( $item ) + ( 'shop' === $to ? $n : -$n ), 'updated_at' => current_time( 'mysql' ) ), array( 'id' => (int) $id ) );
+			CC_Fleet_Install::log( 'stock', $id, 'moved', $n . ' ' . ( 'shop' === $to ? 'from the base to the bike shop' : 'from the bike shop back to the base' ) );
+		}
+		return $n;
 	}
 
 	public static function low_stock() {
@@ -534,6 +627,13 @@ class CC_Fleet_Records {
 			}
 			if ( 'notes' === $kind ) {
 				$in['status'] = strtolower( $in['status'] ?? 'active' );
+			}
+			if ( 'stock' === $kind ) {
+				$in['sell'] = in_array( strtolower( $in['sell'] ?? '' ), array( 'yes', '1', 'true', 'y' ), true ) ? 'yes' : 'no';
+				// Older files said where the whole item is kept: "shop" means every piece is on the shop's shelf.
+				if ( ! isset( $in['qty_shop'] ) && 'shop' === strtolower( $in['location'] ?? '' ) ) {
+					$in['qty_shop'] = $in['quantity'] ?? 0;
+				}
 			}
 			if ( 'events' === $kind ) {
 				$in['cancelled']    = ! empty( $in['cancelled'] ) && ! in_array( strtolower( $in['cancelled'] ), array( '0', 'no', 'false' ), true );

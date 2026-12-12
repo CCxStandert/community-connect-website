@@ -960,6 +960,8 @@ class CC_Fleet_Admin {
 			'shop_phone'           => array( 'Bike shop phone', 'text', '' ),
 			'shop_hours'           => array( 'Bike shop hours', 'text', 'e.g. Mon–Fri 8:00–17:00, Sat 8:30–12:00' ),
 			'shop_quote_limit'     => array( 'Bike shop: approve quotes up to (R)', 'number', 'Quotes above this wait for a yes from the crew in the crew app.' ),
+			'eur_zar'              => array( 'Stock: rand per euro', 'text', 'Turns our cost in euro into a rand price for stock the bike shop may sell, e.g. 18.89.' ),
+			'stock_markup'         => array( 'Stock: markup on our cost (%)', 'number', 'An item for sale with no price of its own gets our cost plus this, rounded up to the next R 5. We use 30.' ),
 			'require_two_step'     => array( 'Two-step login for crew and bike shop', 'checkbox', 'With the Two Factor plugin installed, the crew app and the workshop stay locked until the person has set up an authenticator app.' ),
 			'clean_fee'            => array( 'Wash & re-wax fee (R)', 'number', 'Offered to a rider who handed a bike over not clean or waxed. Paid online through Yoco.' ),
 			'instagram_handle'     => array( 'Instagram handle', 'text', 'Used in emails, without the @.' ),
@@ -1014,6 +1016,9 @@ class CC_Fleet_Admin {
 				$out[ $k ] = esc_url_raw( $in[ $k ] ?? '' );
 			} elseif ( 'from_email' === $k ) {
 				$out[ $k ] = sanitize_email( $in[ $k ] ?? '' );
+			} elseif ( 'eur_zar' === $k ) {
+				$r         = (float) str_replace( ',', '.', sanitize_text_field( $in[ $k ] ?? $default ) );
+				$out[ $k ] = $r > 0 ? (string) round( $r, 4 ) : $default;
 			} elseif ( 'whatsapp_number' === $k ) {
 				$out[ $k ] = '' === trim( (string) ( $in[ $k ] ?? '' ) ) ? '' : CC_Fleet_Phone::clean( sanitize_text_field( $in[ $k ] ) );
 			} else {
