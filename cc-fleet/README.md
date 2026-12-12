@@ -56,6 +56,18 @@ Install an SMTP plugin (e.g. WP Mail SMTP) and send through a real mailbox
 - Fleet grids refresh their status pills from the API after load, so full-page caching is safe.
   Don't cache `/wp-json/cc/v1/*` (responses already send `no-store`).
 
+## 0.42.1: Book a job in at the bike shop from the Fleet Manager
+
+A workshop job made in the Fleet Manager stayed on our own list: the bike shop only saw it once
+somebody pressed "To the shop" in the crew app. Now the Fleet Manager can do it too.
+
+- **Workshop list**: every open job for a bike that the shop does not have yet gets a
+  "Book in at {shop}" button (with a confirm, because the shop gets a mail). Jobs the shop has show
+  where they stand under the status, e.g. "Woodstock Cycleworks: at the shop".
+- **Job form**: "Book this job in at {shop} when I save", with an optional "needed back by" note.
+  A job that is already booked in shows its step and the day it was booked in instead.
+- Same result as the crew app: the shop sees the job and both sides get the "Booked in" mail.
+
 ## 0.42.0: Stock in two places, and the bike shop can sell
 
 Every stock item now has pieces in two places: **at our base** and **on the bike shop's shelf**. The

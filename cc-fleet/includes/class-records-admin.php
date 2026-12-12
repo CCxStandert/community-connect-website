@@ -11,7 +11,7 @@ class CC_Fleet_Records_Admin {
 
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ), 20 );
-		foreach ( array( 'record_save', 'record_delete', 'stock_adjust', 'maint_done', 'record_import', 'events_link', 'note_archive', 'raffle_hold' ) as $a ) {
+		foreach ( array( 'record_save', 'record_delete', 'stock_adjust', 'maint_done', 'maint_to_shop', 'record_import', 'events_link', 'note_archive', 'raffle_hold' ) as $a ) {
 			add_action( 'admin_post_cc_fleet_' . $a, array( __CLASS__, 'handle_' . $a ) );
 		}
 	}
@@ -117,15 +117,22 @@ class CC_Fleet_Records_Admin {
 			echo '<p class="cc-empty">Nothing here.</p>';
 			return;
 		}
-		$total = array_sum( wp_list_pluck( $rows, 'cost' ) );
+		$total  = array_sum( wp_list_pluck( $rows, 'cost' ) );
+		$shop   = CC_Fleet_Handover::shop_name();
+		$booked = CC_Fleet_Workshop::maint_map(); // Which of these jobs the bike shop already has.
 		echo '<table class="widefat striped cc-table"><thead><tr><th>Date</th><th>Bike</th><th>Type</th><th>Work</th><th>By</th><th>Cost</th><th>Status</th><th></th></tr></thead><tbody>';
 		foreach ( $rows as $m ) {
 			$due  = 'scheduled' === $m->status && $m->work_date && $m->work_date <= CC_Fleet_Settings::today();
 			$done = 'scheduled' === $m->status ? sprintf( '<a class="button button-primary" href="%s">Done</a> ', esc_url( self::action_url( 'maint_done', array( 'id' => $m->id ), 'cc_fleet_maint_done_' . $m->id ) ) ) : '';
-			printf( '<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td><span class="cc-badge cc-badge--%s">%s</span></td><td class="cc-actions">%s<a class="button" href="%s">Edit</a></td></tr>',
+			$at   = isset( $booked[ (int) $m->id ] ) ? '<br><small class="cc-muted">' . esc_html( $shop . ': ' . strtolower( CC_Fleet_Workshop::STEPS[ $booked[ (int) $m->id ] ] ?? $booked[ (int) $m->id ] ) ) . '</small>' : '';
+			// A job is ours alone until it is booked in: only then does the bike shop see it.
+			$book = 'scheduled' === $m->status && ! isset( $booked[ (int) $m->id ] ) && self::is_bike( (int) $m->bike_id )
+				? sprintf( '<a class="button" href="%s" onclick="return confirm(\'%s\')">Book in at %s</a> ', esc_url( self::action_url( 'maint_to_shop', array( 'id' => $m->id ), 'cc_fleet_maint_to_shop_' . $m->id ) ), esc_js( 'Book this job in at ' . $shop . '? They see it in their job list and get a mail.' ), esc_html( $shop ) )
+				: '';
+			printf( '<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td><span class="cc-badge cc-badge--%s">%s</span>%s</td><td class="cc-actions">%s%s<a class="button" href="%s">Edit</a></td></tr>',
 				esc_html( self::nice( $m->work_date ) ), self::bike_link( (int) $m->bike_id ), esc_html( CC_Fleet_Records::MAINT_TYPES[ $m->type ] ?? $m->type ),
 				nl2br( esc_html( wp_trim_words( (string) $m->description, 30 ) ) ), esc_html( $m->technician ), $m->cost > 0 ? 'R' . esc_html( number_format_i18n( (float) $m->cost ) ) : '—',
-				$due ? 'overdue' : esc_attr( $m->status ), $due ? 'Due' : esc_html( ucfirst( $m->status ) ), $done, esc_url( self::url( 'cc-fleet-record', array( 'kind' => 'maintenance', 'id' => $m->id ) ) ) ); // phpcs:ignore
+				$due ? 'overdue' : esc_attr( $m->status ), $due ? 'Due' : esc_html( ucfirst( $m->status ) ), $at, $book, $done, esc_url( self::url( 'cc-fleet-record', array( 'kind' => 'maintenance', 'id' => $m->id ) ) ) ); // phpcs:ignore
 		}
 		printf( '</tbody><tfoot><tr><th colspan="5">%d jobs</th><th>R%s</th><th colspan="2"></th></tr></tfoot></table>', count( $rows ), esc_html( number_format_i18n( $total ) ) );
 	}
@@ -298,6 +305,14 @@ class CC_Fleet_Records_Admin {
 		}
 		if ( 'maintenance' === $kind ) {
 			echo '<tr><th>Bike</th><td><label><input type="checkbox" name="to_workshop" value="1"' . checked( ! $rec || ( $rec->bike_id && 'workshop' === CC_Fleet_Bikes::get( $rec->bike_id, 'state' ) ), true, false ) . '> Take the bike off the website while the work is due (it comes back when you press Done)</label></td></tr>';
+			// The bike shop only sees a job once it is booked in. Say where it stands, or offer to book it in with this save.
+			$shop = CC_Fleet_Handover::shop_name();
+			$job  = $rec ? CC_Fleet_Workshop::for_maint( $rec->id ) : null;
+			if ( $job ) {
+				printf( '<tr><th>%s</th><td><strong>%s</strong> <span class="cc-muted">· booked in %s</span><p class="description">The bike shop has this job in its list.</p></td></tr>', esc_html( $shop ), esc_html( CC_Fleet_Workshop::STEPS[ $job->status ] ?? $job->status ), esc_html( self::nice( substr( (string) $job->created_at, 0, 10 ) ) ) );
+			} elseif ( ! $rec || 'scheduled' === $rec->status ) {
+				printf( '<tr><th>%1$s</th><td><label><input type="checkbox" name="to_shop" value="1"> Book this job in at %1$s when I save</label><p class="description">They see it in their job list and both of you get a mail. Without this the job stays on our own list only.</p><p><input type="text" name="shop_needed" class="regular-text" maxlength="190" placeholder="Needed back by (optional), e.g. Friday, for Gone Swimming"></p></td></tr>', esc_html( $shop ) );
+			}
 		}
 		echo '</tbody></table>';
 		submit_button( $rec ? 'Save' : 'Create' );
@@ -475,8 +490,39 @@ class CC_Fleet_Records_Admin {
 			} elseif ( $m && 'workshop' === CC_Fleet_Bikes::get( $m->bike_id, 'state' ) ) {
 				CC_Fleet_Bikes::set( $m->bike_id, 'state', 'active' );
 			}
+			if ( ! empty( $_POST['to_shop'] ) && $m && 'scheduled' === $m->status ) {
+				self::back( self::url( 'cc-fleet-record', array( 'kind' => $kind, 'id' => $res ) ), ...self::book_in( (int) $res, sanitize_text_field( wp_unslash( $_POST['shop_needed'] ?? '' ) ), 'Saved' ) );
+			}
 		}
 		self::back( self::url( 'cc-fleet-record', array( 'kind' => $kind, 'id' => $res ) ), 'Saved.' );
+	}
+
+	/** Is this a bike of ours (and not a wheelset or something that has gone)? Only bikes can be booked in at the shop. */
+	private static function is_bike( $id ) {
+		return $id && CC_Fleet_Bikes::CPT === get_post_type( $id );
+	}
+
+	/** Book a workshop job in at the bike shop. Returns array( notice text, notice type ). */
+	private static function book_in( $maint_id, $needed = '', $lead = '' ) {
+		$shop = CC_Fleet_Handover::shop_name();
+		if ( CC_Fleet_Workshop::for_maint( $maint_id ) ) {
+			return array( esc_html( trim( $lead . '. ' . $shop . ' already has this job.', '. ' ) ), 'success' );
+		}
+		$res = CC_Fleet_Workshop::send( $maint_id, '', 0, 0, 0, $needed );
+		if ( is_wp_error( $res ) ) {
+			return array( esc_html( ( $lead ? $lead . ', but not booked in: ' : 'Not booked in: ' ) . $res->get_error_message() ), 'error' );
+		}
+		return array( esc_html( ( $lead ? $lead . ' and booked in at ' : 'Booked in at ' ) . $shop . '. They see it in their job list, and both of you get a mail.' ), 'success' );
+	}
+
+	public static function handle_maint_to_shop() {
+		$id = (int) ( $_GET['id'] ?? 0 );
+		self::guard( 'cc_fleet_maint_to_shop_' . $id );
+		$m = CC_Fleet_Records::get( 'maintenance', $id );
+		if ( ! $m || 'scheduled' !== $m->status ) {
+			self::back( wp_get_referer() ?: self::url( 'cc-fleet-workshop' ), 'That job is not open any more, so it was not booked in.', 'error' );
+		}
+		self::back( wp_get_referer() ?: self::url( 'cc-fleet-workshop' ), ...self::book_in( $id ) );
 	}
 
 	public static function handle_record_delete() {

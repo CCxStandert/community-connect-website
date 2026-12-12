@@ -124,6 +124,16 @@ class CC_Fleet_Workshop {
 		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table() . ' WHERE id = %d', $id ) );
 	}
 
+	/** Every workshop task that is booked in at the shop: task id => job status. One query for a whole list. */
+	public static function maint_map() {
+		global $wpdb;
+		$map = array();
+		foreach ( (array) $wpdb->get_results( 'SELECT maint_id, status FROM ' . self::table() . " WHERE maint_id > 0 AND status <> 'cancelled' ORDER BY id ASC" ) as $j ) {
+			$map[ (int) $j->maint_id ] = (string) $j->status;
+		}
+		return $map;
+	}
+
 	public static function for_maint( $maint_id ) {
 		global $wpdb;
 		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE maint_id = %d AND status <> 'cancelled' ORDER BY id DESC LIMIT 1", $maint_id ) );
