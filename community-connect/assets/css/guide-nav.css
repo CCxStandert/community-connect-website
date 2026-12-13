@@ -1,0 +1,15 @@
+/* The site header once "Ride Cape Town" is in the menu (body.cc-nav-6: the page is published).
+   Six links need more room than five: tablets get the phone header with the menu button,
+   small laptops a slightly tighter row. Wider and narrower screens are unchanged. */
+@media (min-width: 600px) and (max-width: 767px) {
+	.cc-nav-6 .cc-nav .wp-block-navigation__responsive-container-open:not(.always-shown) { display: flex; width: 44px; height: 44px; align-items: center; justify-content: center; }
+	.cc-nav-6 .cc-nav .wp-block-navigation__responsive-container:not(.hidden-by-default):not(.is-menu-open) { display: none; }
+}
+@media (min-width: 980px) and (max-width: 1139px) {
+	.cc-nav-6 header.top .cc-bar.max { gap: 8px; }
+	.cc-nav-6 .cc-nav .wp-block-navigation-item__content { padding: 10px 6px; font-size: 15px; letter-spacing: -.01em; }
+	.cc-nav-6 .cc-nav .wp-block-navigation__container { gap: 0; }
+	.cc-nav-6 .cc-bar .cc-social .wp-social-link { padding: 10px 6px; }
+	.cc-nav-6 .cc-bar .cc-borrow .wp-block-button__link { padding: 12px 14px; }
+	.cc-nav-6 .cc-bar .cc-wordmark svg { height: 37px; }
+}

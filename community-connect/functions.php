@@ -22,6 +22,8 @@ require_once get_theme_file_path( 'inc/media/sideload.php' );
 require_once get_theme_file_path( 'inc/projects/projects.php' );
 // Report 2026: the private report page at /report-2026/ with two passwords (see inc/report/report.php).
 require_once get_theme_file_path( 'inc/report/report.php' );
+// Riding in Cape Town: the newcomer's guide with the map of our rides and segments (see inc/guide/guide.php).
+require_once get_theme_file_path( 'inc/guide/guide.php' );
 
 // The shop: only when WooCommerce is active, so the site never depends on it (see inc/shop/shop.php).
 if ( class_exists( 'WooCommerce' ) ) {
