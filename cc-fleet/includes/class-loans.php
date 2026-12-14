@@ -25,7 +25,7 @@ class CC_Fleet_Loans {
 
 	/** Which status changes are allowed. */
 	const TRANSITIONS = array(
-		'requested' => array( 'approved', 'declined', 'cancelled', 'waiting' ),
+		'requested' => array( 'approved', 'declined', 'cancelled', 'waiting', 'offered' ), // offered: the crew offers another bike (CC_Fleet_Ask).
 		'approved'  => array( 'out', 'cancelled', 'requested' ),
 		'out'       => array( 'returned', 'approved' ), // approved: "not handed over yet" (undo), silent.
 		'returned'  => array( 'out' ),
@@ -33,7 +33,7 @@ class CC_Fleet_Loans {
 		'cancelled' => array( 'requested' ),
 		'held'      => array( 'approved', 'cancelled' ),
 		'waiting'   => array( 'offered', 'cancelled', 'declined', 'requested' ),
-		'offered'   => array( 'approved', 'waiting', 'cancelled' ),
+		'offered'   => array( 'approved', 'waiting', 'cancelled', 'requested' ), // requested: the other bike was turned down, or it needs the crew's yes.
 	);
 
 	public static function table() {

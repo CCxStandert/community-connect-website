@@ -66,7 +66,8 @@ class CC_Fleet_Waitlist {
 	}
 
 	public static function offers() {
-		return CC_Fleet_Loans::query( array( 'status' => 'offered', 'order' => 'ASC', 'orderby' => 'start_date', 'limit' => 100 ) );
+		$all = CC_Fleet_Loans::query( array( 'status' => 'offered', 'order' => 'ASC', 'orderby' => 'start_date', 'limit' => 100 ) );
+		return array_values( array_filter( $all, function ( $o ) { return ! CC_Fleet_Ask::is_swap( $o ); } ) ); // Another bike offered on a new request is not a waiting-list offer.
 	}
 
 	/** Has this rider got a bike that's overdue right now? */
@@ -390,6 +391,10 @@ class CC_Fleet_Waitlist {
 		if ( 'offered' !== $loan->status ) {
 			return new WP_Error( 'cc_wl', 'gone' );
 		}
+		if ( CC_Fleet_Ask::is_swap( $loan ) ) { // Another bike offered on a new request: a no puts the request back, it does not cancel it.
+			$r = CC_Fleet_Ask::answer( $loan, 'no' );
+			return is_wp_error( $r ) ? $r : true;
+		}
 		$bike = (int) $loan->bike_id;
 		CC_Fleet_Loans::set_status( $loan->id, 'cancelled', false );
 		CC_Fleet_Install::log( 'loan', $loan->id, 'waiting list', 'Rider passed' );
@@ -451,6 +456,12 @@ class CC_Fleet_Waitlist {
 		$summary = array( 'lapsed' => 0, 'closed' => 0, 'spots' => 0 );
 		// 1. Offers nobody answered in time.
 		$bikes = array();
+		foreach ( CC_Fleet_Loans::query( array( 'status' => 'offered', 'limit' => 100 ) ) as $o ) {
+			if ( $o->offer_until && $o->offer_until < $now && CC_Fleet_Ask::is_swap( $o ) ) {
+				CC_Fleet_Ask::lapse( $o ); // Another bike offered on a new request, not a waiting-list place: the request goes back to the crew.
+				$summary['lapsed']++;
+			}
+		}
 		foreach ( self::offers() as $o ) {
 			if ( $o->offer_until && $o->offer_until < $now ) {
 				$bikes[ (int) $o->bike_id ][] = self::rider_first( $o );
@@ -536,6 +547,10 @@ class CC_Fleet_Waitlist {
 		nocache_headers();
 		if ( ! $loan || ! in_array( $action, array( 'yes', 'no', 'leave', 'cancel' ), true ) ) {
 			self::page( 'Link not found.', 'This link doesn’t work any more. Reply to our last email and we’ll sort it out.' );
+		}
+		if ( CC_Fleet_Ask::is_swap( $loan ) && in_array( $action, array( 'yes', 'no', 'leave' ), true ) ) {
+			wp_safe_redirect( CC_Fleet_Ask::url( $loan ) ); // Another bike offered on a new request has its own page.
+			exit;
 		}
 		$name  = self::rider_first( $loan );
 		$what  = self::bike( $loan ) . ', ' . self::dates( $loan );
@@ -632,6 +647,8 @@ class CC_Fleet_Waitlist {
 		} elseif ( 'offer_short' === $op ) {
 			$n   = self::offer_group( $bike, self::candidates( $bike ) );
 			$msg = $n ? 'Offered to the first ' . $n . ' in line together. First yes gets it.' : 'Nobody on the list fits this bike now.';
+		} elseif ( 'withdraw' === $op && CC_Fleet_Ask::is_swap( $loan ) ) {
+			$msg = CC_Fleet_Ask::take_back( $loan );
 		} elseif ( 'withdraw' === $op && 'offered' === $loan->status ) {
 			self::step_back( $loan );
 			$msg = 'Offer withdrawn. ' . self::rider_first( $loan ) . ' is back on the waiting list (not emailed).';

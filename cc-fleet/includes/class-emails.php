@@ -266,7 +266,7 @@ class CC_Fleet_Emails {
 			'place' => $loan->handoff_place ?? '', 'time' => $loan->handoff_time ?? '', 'hnote' => $loan->handoff_note ?? '',
 			'race' => ! empty( $loan->race ) ? CC_Fleet_Settings::get( 'race_terms' ) : '', 'event' => self::event_name( $loan ),
 			'pressure' => class_exists( 'CC_Fleet_Pressure' ) ? CC_Fleet_Pressure::line_for_loan( $loan ) : '', 'pressure_note' => class_exists( 'CC_Fleet_Pressure' ) ? CC_Fleet_Pressure::advice( $loan ) : '',
-			'wl' => 'offered' === $old, 'cancel' => CC_Fleet_Waitlist::url( $loan, 'cancel' ),
+			'wl' => 'offered' === $old && '' === (string) ( $loan->swap_from ?? '' ), 'cancel' => CC_Fleet_Waitlist::url( $loan, 'cancel' ),
 			'pick_place' => 'address' === $pick['mode'] ? $pick['place'] : '', 'pick_contact' => 'address' === $pick['mode'] ? $pick['contact'] : '', 'pick_time' => 'address' === $pick['mode'] ? $pick['time'] : '',
 		) );
 	}
@@ -610,6 +610,63 @@ class CC_Fleet_Emails {
 		return array(
 			'kicker' => 'Waiting list · good news', 'headline' => 'It’s free.', 'subline' => 'Still want it?',
 			'preheader' => $f['bike'] . ', ' . $f['dates'] . ' · answer by ' . $f['by'], 'blocks' => $blocks,
+		) + self::rider_sign();
+	}
+
+	/**
+	 * The crew gets back to a rider about a new request: another bike, a question, or both (CC_Fleet_Ask).
+	 * $f: swap, asked (the bike they asked for, as riders see it), why, question, note, url, by, hours.
+	 */
+	public static function ask( $loan, array $f ) {
+		$r = self::rider_of( $loan );
+		if ( ! $r ) {
+			return false;
+		}
+		$f += array(
+			'name'  => self::first_name( $r->name ), 'bike' => self::bike_name( $loan ), 'short' => self::bike_short( $loan ), 'dates' => self::dates( $loan ),
+			'photo' => ! empty( $f['swap'] ) ? ( get_the_post_thumbnail_url( $loan->bike_id, 'large' ) ?: '' ) : '',
+		);
+		$subject = empty( $f['swap'] ) ? 'A quick question about your request' : ( '' !== $f['question'] ? 'About your request: another bike, and a question' : 'Another bike for your dates: ' . $f['short'] );
+		return self::send( $r->email, $subject, self::msg_ask( $f ), array( 'type' => 'rider_ask', 'loan' => $loan ) );
+	}
+
+	public static function msg_ask( $f ) {
+		$blocks = array();
+		if ( ! empty( $f['swap'] ) ) {
+			$asked = '' !== (string) $f['asked'];
+			$why   = array(
+				'ride'  => $asked ? "You asked for {$f['asked']}. For the ride you describe we think {$f['bike']} suits you better." : "For the ride you describe we’d like to offer you {$f['bike']}.",
+				'taken' => $asked ? "{$f['asked']} is already booked for {$f['dates']}, but {$f['bike']} is free." : "{$f['bike']} is free for {$f['dates']}.",
+				'size'  => $asked ? "You asked for {$f['asked']}. We think {$f['bike']} will fit you better." : "We think {$f['bike']} will fit you well.",
+			);
+			if ( ! empty( $f['photo'] ) ) {
+				$blocks[] = array( 'image', $f['photo'], $f['bike'] );
+			}
+			$blocks[] = array( 'p', "Hi {$f['name']},\n\nThanks for your request. " . ( $why[ $f['why'] ] ?? $why['ride'] ) );
+			if ( '' !== (string) $f['note'] ) {
+				$blocks[] = array( 'p', $f['note'] );
+			}
+			$blocks[] = array( 'details', 'The offer', array( array( 'Bike', $f['bike'] ), array( 'Dates', $f['dates'] ), array( 'Answer by', $f['by'] ) ) );
+			if ( '' !== (string) $f['question'] ) {
+				$blocks[] = array( 'p', "One question before we confirm:\n\n" . $f['question'] );
+			}
+			$blocks[] = array( 'p', "We’re holding it for you for {$f['hours']} hours." );
+			$blocks[] = array( 'buttons', array( array( '' !== (string) $f['question'] ? 'Take a look and answer' : 'Take a look', $f['url'], true ) ) );
+			return array(
+				'kicker' => 'Your request', 'headline' => 'How about this one?', 'subline' => $f['bike'],
+				'preheader' => $f['bike'] . ', ' . $f['dates'] . ' · answer by ' . $f['by'], 'blocks' => $blocks,
+			) + self::rider_sign();
+		}
+		$blocks[] = array( 'p', "Hi {$f['name']},\n\nThanks for your request for {$f['bike']}, {$f['dates']}. Before we confirm it, one question:" );
+		$blocks[] = array( 'p', $f['question'] );
+		if ( '' !== (string) $f['note'] ) {
+			$blocks[] = array( 'p', $f['note'] );
+		}
+		$blocks[] = array( 'buttons', array( array( 'Answer', $f['url'], true ) ) );
+		$blocks[] = array( 'small', 'It takes a minute. Your dates are not confirmed until you hear from us.' );
+		return array(
+			'kicker' => 'Your request', 'headline' => 'A quick question.', 'subline' => 'Before we confirm.',
+			'preheader' => 'One question about your request for ' . $f['bike'], 'blocks' => $blocks,
 		) + self::rider_sign();
 	}
 

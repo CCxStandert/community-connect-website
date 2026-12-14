@@ -323,7 +323,7 @@ class CC_Fleet_App {
 			'extend'    => $ext ? array( 'id' => (int) $ext->id, 'rider' => $er ? self::first( $er->name ) : '—', 'start' => $ext->start_date, 'gap' => CC_Fleet_Loans::days_between( $l->end_date, $ext->start_date ) ) : null,
 			'hc'        => array( 'state' => (string) ( $l->hc_state ?? '' ), 'note' => (string) ( $l->hc_note ?? '' ), 'from' => (string) ( $l->ext_from ?? '' ) ),
 			'admin'     => admin_url( 'admin.php?page=cc-fleet-loan&id=' . (int) $l->id ),
-		);
+		) + CC_Fleet_Ask::row( $l );
 	}
 
 	public static function state( WP_REST_Request $req ) {
@@ -348,6 +348,7 @@ class CC_Fleet_App {
 		$sets  = array(
 			CC_Fleet_Loans::query( array( 'status' => array( 'approved', 'out', 'returned' ), 'from' => $from, 'to' => $to, 'limit' => 500, 'order' => 'ASC' ) ),
 			CC_Fleet_Loans::query( array( 'status' => array( 'requested' ), 'limit' => 200, 'order' => 'ASC' ) ),
+			array_values( array_filter( CC_Fleet_Loans::query( array( 'status' => array( 'offered' ), 'limit' => 100, 'order' => 'ASC' ) ), array( 'CC_Fleet_Ask', 'is_swap' ) ) ), // Requests waiting on the rider's yes to another bike.
 			CC_Fleet_Loans::query( array( 'overdue' => 1, 'limit' => 100 ) ),
 		);
 		foreach ( $sets as $set ) {
@@ -429,6 +430,30 @@ class CC_Fleet_App {
 					CC_Fleet_Install::log( 'loan', $id, 'handed over at base', $notes ? implode( ' · ', $notes ) : 'crew app' );
 				}
 				$msg = array( 'approve' => 'Approved.', 'decline' => 'Declined.', 'out' => 'Out: the bike is with the rider.' )[ $do ];
+				break;
+
+			// Getting back to the rider about a request: which bikes could be offered instead.
+			case 'alts':
+				$loan = CC_Fleet_Loans::get( $id );
+				if ( ! $loan || 'requested' !== $loan->status ) {
+					return self::fail( 'This request isn’t open any more.' );
+				}
+				return new WP_REST_Response( array( 'ok' => true, 'bikes' => CC_Fleet_Ask::alternatives( $loan ), 'question' => CC_Fleet_Ask::default_question(), 'why' => CC_Fleet_Ask::WHY, 'hours' => CC_Fleet_Waitlist::offer_hours() ) );
+
+			case 'reach':
+				$res = CC_Fleet_Ask::reach( $id, absint( $req->get_param( 'bike' ) ), sanitize_key( (string) $req->get_param( 'why' ) ), (string) $req->get_param( 'question' ), (string) $req->get_param( 'note' ) );
+				if ( is_wp_error( $res ) ) {
+					return self::fail( $res->get_error_message() );
+				}
+				$msg = $res;
+				break;
+
+			case 'unreach':
+				$res = CC_Fleet_Ask::take_back( CC_Fleet_Loans::get( $id ) );
+				if ( is_wp_error( $res ) ) {
+					return self::fail( $res->get_error_message() );
+				}
+				$msg = $res;
 				break;
 
 			case 'handed':

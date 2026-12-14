@@ -56,6 +56,19 @@ Install an SMTP plugin (e.g. WP Mail SMTP) and send through a real mailbox
 - Fleet grids refresh their status pills from the API after load, so full-page caching is safe.
   Don't cache `/wp-json/cc/v1/*` (responses already send `no-store`).
 
+## 0.44.0: Get back to a rider before saying yes
+
+A new request can now be answered with something other than yes or no. In the crew app, a request has a third button, **Offer another bike or ask first…**. It opens one sheet with two parts, used alone or together:
+
+- **Offer a different bike.** The sheet lists the bikes that are free for the rider's dates: those that fit the rider's height first, the other sizes folded away. Pick one and a reason (suits their ride better / the one they asked for is taken / better size). The request moves to that bike and it is held for the rider for the waiting list's offer time (24 hours). Yes takes it. No, or no answer in time, puts the request back on the bike they asked for and frees the other one; the crew gets a note either way.
+- **Ask how they'll ride.** The vetting step. The rider gets the question (the default says Community Connect isn't a rental; it can be reworded per request), ticks what fits (join a Community Connect group ride / ride an event or a race / ride with friends or a local club / mostly ride on my own) and can add a line. The answer lands on the request, in the list and in the sheet, and the crew then approves or declines as usual.
+
+With both, the rider's yes to the bike does **not** confirm the booking: the request comes back to the crew on the new bike, with the answer. With a bike only, a yes confirms it straight away, like a waiting-list offer.
+
+The rider answers on one small page, linked from the email and from My rides. Opening the page does nothing; only pressing a button does. The email goes out straight away (it is not held for review). While an offer is open the crew can take it back; the rider is not emailed about that.
+
+Database version 31: five new columns on the loans table (`swap_from`, `ask_text`, `ask_at`, `ask_reply`, `ask_reply_at`). New class `CC_Fleet_Ask`, test `tests/ask-test.php`.
+
 ## 0.43.0: The next rider collects at the bike shop
 
 A bike that is at the shop no longer has to come back to the crew first: the next rider can

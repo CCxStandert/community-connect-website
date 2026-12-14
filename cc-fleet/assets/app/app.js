@@ -50,7 +50,7 @@
   /* ---------- derived lists ---------- */
   function lists() {
     var t = S.today, L = S.loans;
-    var reqs = L.filter(function (l) { return l.status === 'requested'; });
+    var reqs = L.filter(function (l) { return l.status === 'requested' || (l.status === 'offered' && l.swap); });
     var goOut = L.filter(function (l) { return l.status === 'approved' && l.start <= t && !(l.pickup && l.pickup.mode === 'rider' && l.pickup.fromLoan); });
     var hand = L.filter(function (l) { return l.status === 'approved' && l.start <= add(t, 1) && l.pickup && l.pickup.mode === 'rider' && l.pickup.fromLoan; });
     var dueBack = L.filter(function (l) { return l.status === 'out' && l.end <= t && !(l.next && l.next.start <= add(t, 1)); });
@@ -132,7 +132,7 @@
       }), '') + '<div style="height:18px"></div>' : '') + block('Back · check it', x.toCheck.map(function (l) { return line(l, 'Return check', true); }), 'Nothing waiting to be checked.') +
       '<div style="height:18px"></div>' + block('Due back', x.dueBack.map(function (l) { return line(l, 'Return check'); }), 'Nobody else is due back.') + '</div>';
     h += '<div class="col' + (x.reqs.length ? ' pink' : '') + '">' + block('Needs a yes', x.reqs.slice(0, 6).map(function (l) {
-      return '<button type="button" class="ln" data-loan="' + l.id + '"><b>' + esc(l.rider) + '</b> · ' + esc(bshort(l.bike)) + '<span class="sub">' + esc(span(l)) + (l.clash.length ? ' · clash' : '') + ' →</span></button>';
+      return '<button type="button" class="ln" data-loan="' + l.id + '"><b>' + esc(l.rider) + '</b> · ' + esc(bshort(l.bike)) + '<span class="sub">' + esc(span(l)) + (l.clash.length ? ' · clash' : '') + (l.swap || (l.ask && l.ask.open) ? ' · waiting for the rider' : l.ask && l.ask.reply ? ' · answered' : '') + ' →</span></button>';
     }), 'No requests waiting.') + (x.reqs.length > 6 ? '<p class="empty"><a href="#reqs" data-go="reqs">All ' + x.reqs.length + ' requests →</a></p>' : '') + '</div>';
     h += '</section>';
     h += '<section class="sec"><p class="m lab">[The fleet · ' + S.bikes.length + ' bikes · ' + free + ' free · ' + outN + ' out]</p>' + tiles() + '</section>';
@@ -327,14 +327,24 @@
 
   /* ---------- Requests ---------- */
   function vReqs(x) {
-    var h = '<section class="hd"><div><p class="m" style="margin:0 0 8px">[' + x.reqs.length + ' waiting]</p><h1>Requests</h1></div><p>Oldest first. Tap to approve or decline.</p></section><section class="sec" style="padding-top:0">';
+    var h = '<section class="hd"><div><p class="m" style="margin:0 0 8px">[' + x.reqs.length + ' waiting]</p><h1>Requests</h1></div><p>Oldest first. Tap to approve, decline, or get back to the rider first.</p></section><section class="sec" style="padding-top:0">';
     h += x.reqs.length ? x.reqs.map(function (l) {
       return '<button type="button" class="ln" data-loan="' + l.id + '"><b>' + esc(l.riderFull || l.rider) + '</b>' + flagsBadge(l) + ' · ' + esc(bname(l.bike)) + (l.size && !l.bike ? ' · size ' + esc(l.size) : '') +
         '<span class="sub">' + esc(span(l)) + (l.race ? ' · race' : '') + (l.clash.length ? ' · <b>clashes with ' + esc(l.clash.join(', ')) + '</b>' : ' · free') + '</span>' +
         (l.queue && l.queue.length ? '<span class="qtag">' + esc(qOf(l)) + '</span>' : '') +
+        (askTag(l) ? '<span class="qtag">' + esc(askTag(l)) + '</span>' : '') +
+        (l.status === 'requested' && l.ask && l.ask.reply ? '<span class="sub">' + esc(l.ask.reply) + '</span>' : '') +
         (l.plan ? '<span class="sub mute">“' + esc(l.plan) + '”</span>' : '') + '</button>';
     }).join('') : '<p class="empty">No requests waiting.</p>';
     return h + '</section>';
+  }
+
+  /* Where a request stands after the crew got back to the rider: another bike offered, a question asked, an answer in. */
+  function askTag(l) {
+    if (l.swap) return 'Offered instead of ' + l.swap.from + ' · waiting for ' + l.rider + (l.swap.until ? ' until ' + l.swap.until : '');
+    if (l.ask && l.ask.open) return 'Asked ' + l.ask.at + ' · waiting for ' + l.rider + '’s answer';
+    if (l.ask && l.ask.reply) return l.rider + ' answered';
+    return '';
   }
 
   /* Same bike, same dates: who asked when, and who goes first (locals first, then first-time riders, then first come). */
@@ -395,13 +405,16 @@
   function loanSheet(id) {
     var l = loan(id); if (!l) return;
     var b = bike(l.bike), p = l.pickup || {};
-    var label = { requested: 'Request', approved: 'Booked', out: 'Out', returned: 'Back' }[l.status] || l.status;
+    var label = { requested: 'Request', approved: 'Booked', out: 'Out', returned: 'Back', offered: 'Request · other bike offered' }[l.status] || l.status;
     var h = '<p class="m">[' + esc(label) + (l.overdue ? ' · overdue' : '') + ' · loan #' + l.id + ']</p><h2>' + esc(bname(l.bike)) + '</h2><p style="margin:0">' + esc(l.riderFull || l.rider) + flagsBadge(l) + ' · ' + esc(span(l)) + '</p>';
     (S.cases || []).filter(function (c) { return c.loan === l.id || (c.next && c.next.id === l.id); }).forEach(function (c) { h += caseLine(c); });
     h += qBox(l);
     h += '<dl class="kv">';
     if (l.status === 'requested' && l.from) h += '<dt class="m">From</dt><dd>' + esc(l.from) + '</dd>';
     if (l.status === 'requested' && l.asked) h += '<dt class="m">Asked</dt><dd>' + esc(l.asked) + '</dd>';
+    if (l.swap) h += '<dt class="m">Offered</dt><dd><b>' + esc(bname(l.bike)) + '</b> instead of ' + esc(l.swap.from) + (l.swap.until ? '<br>Held until ' + esc(l.swap.until) : '') + '</dd>';
+    if (l.ask && l.ask.q) h += '<dt class="m">You asked</dt><dd>' + esc(l.ask.q) + '<br><span class="mute">' + esc(l.ask.at) + '</span></dd>';
+    if (l.ask && (l.ask.reply || l.ask.open)) h += '<dt class="m">Answer</dt><dd>' + (l.ask.reply ? '<b>' + esc(l.ask.reply) + '</b><br><span class="mute">' + esc(l.ask.replyAt) + '</span>' : 'Not yet') + '</dd>';
     if (l.status !== 'requested') h += '<dt class="m">Pick-up</dt><dd>' + esc(p.mode === 'rider' && p.from ? 'From ' + p.from + ' (rider to rider)' : (p.place || S.base || '—')) + (p.time ? ' · ' + esc(p.time) : '') + '</dd>';
     if (l.next) h += '<dt class="m">Next</dt><dd>' + esc(l.next.rider) + ' from ' + esc(nice(l.next.start)) + '</dd>';
     if (l.pedals) h += '<dt class="m">Pedals</dt><dd>' + esc(l.pedals) + '</dd>';
@@ -417,7 +430,12 @@
       h += '<button class="b1" data-do="approve" data-id="' + l.id + '"' + (!l.bike || l.clash.length ? ' disabled' : '') + '>Approve</button>';
       if (!l.bike) h += '<p class="m mute" style="margin:0">Pick a bike for this request in the Fleet Manager first.</p>';
       else if (l.clash.length) h += '<p class="m mute" style="margin:0">The bike is taken then. Change the bike or dates in the Fleet Manager, or decline.</p>';
+      h += '<button class="b2" data-ask-reach="' + l.id + '">' + (l.ask ? 'Get back to ' + esc(l.rider) + ' again…' : 'Offer another bike or ask first…') + '</button>';
       h += '<button class="b2" data-ask-decline="' + l.id + '">Decline…</button>';
+    }
+    if (l.status === 'offered' && l.swap) {
+      h += '<p class="note">Waiting for ' + esc(l.rider) + ' to say yes or no to ' + esc(bname(l.bike)) + '. No answer by ' + esc(l.swap.until || 'the deadline') + ' puts the request back on ' + esc(l.swap.from) + '.</p>';
+      h += '<button class="b2" data-do="unreach" data-id="' + l.id + '">Take the offer back</button>';
     }
     if (l.status === 'approved' && p.mode === 'rider' && p.fromLoan) {
       h += '<button class="b1" data-do="handed" data-id="' + p.fromLoan + '">' + esc(p.from) + ' handed it to ' + esc(l.rider) + '</button>';
@@ -453,6 +471,35 @@
     var l = loan(id);
     sheet('<p class="m">[Decline · loan #' + l.id + ']</p><h2>Decline ' + esc(l.rider) + '?</h2><p>' + esc(bname(l.bike)) + ' · ' + esc(span(l)) + '</p><p class="note">' + (S.review ? 'The email to the rider opens for you to check before it goes out.' : 'The rider gets the decline email straight away.') + '</p>' +
       '<div class="acts"><button class="b1" data-do="decline" data-id="' + l.id + '">Yes, decline</button><button class="b2" data-loan="' + l.id + '">Back</button></div>');
+  }
+
+  /* Before the yes: offer the rider a different bike, ask how they plan to ride, or both. */
+  function reachSheet(id) {
+    var l = loan(id); if (!l) return;
+    sheet('<p class="m">[Get back to ' + esc(l.rider) + ' · loan #' + l.id + ']</p><h2>Before you say yes</h2><p class="m mute">Looking up which bikes are free…</p>');
+    api('action', { do: 'alts', id: id }).then(function (j) {
+      var taken = l.clash.length > 0;
+      var h = '<p class="m">[Get back to ' + esc(l.rider) + ' · loan #' + l.id + ']</p><h2>Before you say yes</h2><p style="margin:0">' + esc(l.riderFull || l.rider) + ' · ' + esc(bname(l.bike)) + ' · ' + esc(span(l)) + '</p>';
+      if (l.plan) h += '<p class="note">“' + esc(l.plan) + '”</p>';
+      h += '<p class="m" style="margin:16px 0 6px">[1 · Offer a different bike]</p>';
+      h += '<label class="q"><span><b>Keep ' + esc(l.bike ? bname(l.bike) : 'their request') + '</b>' + (taken ? '<br><span class="mute" style="font-size:13px">Taken for these dates</span>' : '') + '</span><input type="radio" name="reach-bike" value="0" checked style="width:24px;height:24px;accent-color:#141217"></label>';
+      var pick = function (b) {
+        return '<label class="q"><span><b>' + esc(b.cc + ' · ' + b.name) + '</b>' + (b.tag ? ' <span class="mute">' + esc(b.tag) + '</span>' : '') + '<br><span class="mute" style="font-size:13px">' + esc([b.cat, b.range ? 'riders ' + b.range : '', b.fits ? '' : 'may not fit ' + l.rider].filter(Boolean).join(' · ')) + '</span></span><input type="radio" name="reach-bike" value="' + b.id + '" style="width:24px;height:24px;accent-color:#141217"></label>';
+      };
+      var fit = j.bikes.filter(function (b) { return b.fits; }), rest = j.bikes.filter(function (b) { return !b.fits; });
+      h += fit.map(pick).join('');
+      // Bikes outside the rider's height range stay one tap away, so the list is short.
+      if (rest.length) h += fit.length ? '<details style="margin-top:10px"><summary class="m" style="cursor:pointer;padding:8px 0">' + rest.length + ' more free, other sizes</summary>' + rest.map(pick).join('') + '</details>' : rest.map(pick).join('');
+      if (!j.bikes.length) h += '<p class="m mute">No other bike is free for these dates.</p>';
+      else h += '<select data-reach-why aria-label="Why another bike" style="margin-top:10px">' + Object.keys(j.why).map(function (k) { return '<option value="' + k + '"' + ((taken ? 'taken' : 'ride') === k ? ' selected' : '') + '>Why: ' + esc(j.why[k]) + '</option>'; }).join('') + '</select>';
+      h += '<p class="m" style="margin:18px 0 6px">[2 · Ask how they’ll ride]</p>';
+      h += '<label class="q"><span>Ask ' + esc(l.rider) + ' this question<br><span class="mute" style="font-size:13px">They tick how they’ll take part and can add a line.</span></span><input type="checkbox" data-reach-ask checked style="width:26px;height:26px;accent-color:#141217"></label>';
+      h += '<textarea rows="4" data-reach-q aria-label="The question" style="margin-top:10px">' + esc(j.question) + '</textarea>';
+      h += '<input type="text" data-reach-note placeholder="A personal line for the email (optional)">';
+      h += '<p class="note">' + esc(l.rider) + ' gets the email straight away. Another bike is held for ' + j.hours + ' hours while they decide. With a question, their yes to the bike comes back to you to approve.</p>';
+      h += '<div class="acts"><button class="b1" data-reach-go="' + l.id + '">Send to ' + esc(l.rider) + '</button><button class="b2" data-loan="' + l.id + '">Back</button></div>';
+      sheet(h);
+    }).catch(function (e) { toast(e.message, true); loanSheet(id); });
   }
 
   function extendSheet(id) {
@@ -569,7 +616,7 @@
   }
 
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-go],[data-loan],[data-bike],[data-close],[data-do],[data-cal],[data-reload],[data-handover],[data-check],[data-yn],[data-star],[data-check-go],[data-ask-decline],[data-ask-extend],[data-case],[data-case-do],[data-job],[data-job-do],[data-stock],[data-stock-do]');
+    var t = e.target.closest('[data-go],[data-loan],[data-bike],[data-close],[data-do],[data-cal],[data-reload],[data-handover],[data-check],[data-yn],[data-star],[data-check-go],[data-ask-decline],[data-ask-reach],[data-reach-go],[data-ask-extend],[data-case],[data-case-do],[data-job],[data-job-do],[data-stock],[data-stock-do]');
     if (!t) { if (e.target === sheetEl) close(); return; }
     var ds = t.dataset;
     if (ds.go) { e.preventDefault(); view = ds.go; history.replaceState(null, '', '#' + view); render(); window.scrollTo(0, 0); return; }
@@ -578,6 +625,13 @@
     if (ds.loan) return loanSheet(+ds.loan);
     if (ds.bike) return bikeSheet(+ds.bike);
     if (ds.askDecline) return declineSheet(+ds.askDecline);
+    if (ds.askReach) return reachSheet(+ds.askReach);
+    if (ds.reachGo) {
+      var rb = document.querySelector('input[name="reach-bike"]:checked'), ra = document.querySelector('[data-reach-ask]'), rq = document.querySelector('[data-reach-q]'), rw = document.querySelector('[data-reach-why]'), rn = document.querySelector('[data-reach-note]');
+      var reach = { do: 'reach', id: +ds.reachGo, bike: rb ? +rb.value : 0, why: rw ? rw.value : 'ride', question: ra && ra.checked && rq ? rq.value.trim() : '', note: rn ? rn.value.trim() : '' };
+      if (!reach.bike && !reach.question) return toast('Pick another bike, ask the question, or both.', true);
+      return run(reach, t);
+    }
     if (ds.askExtend) return extendSheet(+ds.askExtend);
     if (ds.case) return caseSheet(+ds.case);
     if (ds.job) return jobSheet(+ds.job);

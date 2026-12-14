@@ -101,6 +101,9 @@ class CC_Fleet_Install {
 			if ( $from < 30 ) {
 				CC_Fleet_Workshop::ensure_columns(); // The next rider collects at the shop: who, handed over, confirmed.
 			}
+			if ( $from < 31 ) {
+				CC_Fleet_Ask::ensure_columns(); // Getting back to a rider about a request: another bike offered, the question, the answer.
+			}
 			update_option( 'cc_fleet_db_version', CC_FLEET_DB_VERSION, false );
 		}
 	}
@@ -185,6 +188,11 @@ class CC_Fleet_Install {
 			offer_group varchar(40) NOT NULL DEFAULT '',
 			offer_lapsed_at datetime DEFAULT NULL,
 			ext_from date DEFAULT NULL,
+			swap_from varchar(12) NOT NULL DEFAULT '',
+			ask_text text NULL,
+			ask_at datetime DEFAULT NULL,
+			ask_reply text NULL,
+			ask_reply_at datetime DEFAULT NULL,
 			hc_state varchar(10) NOT NULL DEFAULT '',
 			hc_note text NULL,
 			hc_at datetime DEFAULT NULL,

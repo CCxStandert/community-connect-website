@@ -403,7 +403,8 @@ class CC_Fleet_Me {
 		$loans = CC_Fleet_Loans::query( array( 'rider_id' => $r->id, 'limit' => 200, 'orderby' => 'start_date', 'order' => 'ASC' ) );
 		$up    = array_values( array_filter( $loans, function ( $l ) use ( $today ) {
 			return ( in_array( $l->status, array( 'requested', 'waiting', 'approved', 'out' ), true ) && ( $l->end_date >= $today || 'out' === $l->status ) )
-				|| ( 'returned' === $l->status && CC_Fleet_Handover::rider_needs( $l ) );
+				|| ( 'returned' === $l->status && CC_Fleet_Handover::rider_needs( $l ) )
+				|| ( class_exists( 'CC_Fleet_Ask' ) && CC_Fleet_Ask::is_swap( $l ) && $l->end_date >= $today ); // Another bike offered on their request: they answer from here.
 		} ) );
 		$past  = array_reverse( array_values( array_filter( $loans, function ( $l ) use ( $up ) {
 			return ( 'returned' === $l->status && ! in_array( $l, $up, true ) ) || ( in_array( $l->status, array( 'approved', 'out' ), true ) && ! in_array( $l, $up, true ) );
@@ -451,6 +452,7 @@ class CC_Fleet_Me {
 		$status = array(
 			'requested' => array( 'Requested', 'We’ll confirm by email, usually within a day.' ),
 			'waiting'   => array( 'Waiting list', 'We’ll email you if it frees up.' ),
+			'offered'   => array( 'Offered to you', 'Tell us if you want it.' ),
 			'approved'  => array( 'Confirmed', 'You’re on. Details below.' ),
 			'out'       => array( 'Out with you', 'Enjoy the ride. Bring it back with a story.' ),
 			'returned'  => array( 'Returned', 'Thanks for riding. One thing left below.' ),
@@ -518,6 +520,7 @@ class CC_Fleet_Me {
 				</dl>
 				<?php endif; ?>
 				<?php echo CC_Fleet_Handover::rider_block( $l ); // phpcs:ignore ?>
+				<?php echo class_exists( 'CC_Fleet_Ask' ) ? CC_Fleet_Ask::me_line( $l ) : ''; // phpcs:ignore -- a question or another bike is waiting for the rider ?>
 				<?php echo class_exists( 'CC_Fleet_Workshop' ) ? CC_Fleet_Workshop::rider_block( $l ) : ''; // phpcs:ignore -- collects at the bike shop ?>
 				<div class="cc-me__acts">
 					<?php if ( in_array( $l->status, array( 'approved', 'out' ), true ) ) : ?>
