@@ -56,6 +56,33 @@ Install an SMTP plugin (e.g. WP Mail SMTP) and send through a real mailbox
 - Fleet grids refresh their status pills from the API after load, so full-page caching is safe.
   Don't cache `/wp-json/cc/v1/*` (responses already send `no-store`).
 
+## 0.43.0: The next rider collects at the bike shop
+
+A bike that is at the shop no longer has to come back to the crew first: the next rider can
+collect it there. The handover takes two clicks, one on each side.
+
+- **Crew app, job sheet**: when a confirmed booking is waiting for the bike, a button
+  "{Rider} collects it at the shop". The rider's pick-up becomes the shop (address, phone, hours
+  from the settings), and the rider and the shop are both emailed. "The crew collects instead"
+  takes it back; cancelling the job or the booking does too.
+- **When the shop marks it fixed**: the rider gets "Ready to collect" with the address and a link
+  to My rides. The crew's mail says the rider collects, not them.
+- **Workshop view**: the job shows who collects it (the rider's name only, no phone or email) and
+  becomes the shop's next step: "Hand over to {Rider}". One press, "Handed over".
+- **My rides**: the rider sees "Ready to collect at {shop}" with the button "I've collected the
+  bike". Before the bike is ready there is no button, only a line that it is being checked.
+- **Both clicks, either order**: the shop's and the rider's click together close the job, complete
+  the workshop task, put the bike back in service and start the loan. After the first click the
+  other side is emailed to confirm, and the crew is told. When both are in, the crew gets
+  "Collected at the shop".
+- **The crew can close it for both** ("{Rider} has the bike: close it for both") when one side
+  does not get round to it. "Collected: back in service" is refused while a rider is set to
+  collect, so a bike cannot be closed by mistake.
+- Database version 30: four columns on the shop jobs (who collects, handed over at and by,
+  confirmed at).
+
+Tests: `tests/shop-pickup-test.php`.
+
 ## 0.42.1: Book a job in at the bike shop from the Fleet Manager
 
 A workshop job made in the Fleet Manager stayed on our own list: the bike shop only saw it once

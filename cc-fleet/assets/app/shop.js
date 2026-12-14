@@ -56,11 +56,18 @@
     quoted:   { rank: 4, mine: false, tag: 'Waiting for the crew',          why: '' },
     fixed:    { rank: 5, mine: false, tag: 'Waiting for pickup',            why: '' }
   };
+  // The step for one job. A fixed bike the next rider collects here is the shop's to hand over.
+  function actOf(j) {
+    var p = j.pickup;
+    if (j.status === 'fixed' && p && !p.handed) return { rank: 0, mine: true, tag: 'Hand over to ' + p.first, why: (p.confirmed ? p.first + ' says they have the bike: confirm it on your side.' : p.name + ' collects it here. Press “Handed over” when they take it.') };
+    if (j.status === 'fixed' && p) return { rank: 5, mine: false, tag: 'Waiting for ' + p.first + ' to confirm', why: '' };
+    return ACT[j.status];
+  }
   function ellip(t, n) { t = String(t || ''); return t.length > n ? t.slice(0, n).replace(/\s+\S*$/, '') + '…' : t; }
 
   function card(j) {
-    var a = ACT[j.status];
-    var sub = j.status === 'approved' ? 'Go ahead · ' + money(j.quote) : j.status === 'quoted' ? 'Quote ' + money(j.quote) : j.status === 'fixed' ? 'Invoice ' + money(j.final) : 'Since ' + j.since;
+    var a = actOf(j);
+    var sub = j.status === 'approved' ? 'Go ahead · ' + money(j.quote) : j.status === 'quoted' ? 'Quote ' + money(j.quote) : j.status === 'fixed' ? (j.pickup ? pickLine(j) : 'Invoice ' + money(j.final)) : 'Since ' + j.since;
     var cls = 'ln' + (j.status === 'approved' ? ' hot' : '') + (a && !a.mine ? ' wait' : '');
     return '<button type="button" class="' + cls + '" data-job="' + j.id + '">' +
       (a ? '<span class="tag' + (a.mine ? ' mine' : '') + '">' + esc(a.tag) + '</span>' : '') +
@@ -72,15 +79,15 @@
   }
 
   function nextUp(open) {
-    var mine = open.filter(function (j) { return ACT[j.status] && ACT[j.status].mine; });
+    var mine = open.filter(function (j) { return actOf(j) && actOf(j).mine; });
     function due(j) { return j.needed && j.needed.date ? j.needed.days : 9999; }
-    mine.sort(function (a, b) { return ACT[a.status].rank - ACT[b.status].rank || due(a) - due(b) || a.id - b.id; });
+    mine.sort(function (a, b) { return actOf(a).rank - actOf(b).rank || due(a) - due(b) || a.id - b.id; });
     if (!mine.length) {
       var wait = open.length;
       return '<section class="next none"><p class="m" style="margin:0 0 6px">[Do this next]</p><h2>Nothing for you right now.</h2><p>' +
         (wait ? 'Everything open is waiting on the crew or on pickup.' : 'No open jobs.') + '</p></section>';
     }
-    var j = mine[0], a = ACT[j.status], more = mine.length - 1;
+    var j = mine[0], a = actOf(j), more = mine.length - 1;
     return '<section class="next' + (j.status === 'approved' ? ' go' : '') + '"><p class="m" style="margin:0 0 6px">[Do this next' + (more ? ' · ' + more + ' more after' : '') + ']</p>' +
       '<h2>' + esc(a.tag) + '</h2><p><b>' + esc(j.cc) + '</b> · ' + esc(j.model) + '. ' + esc(a.why) + ' <b>Needed next: ' + esc(needLine(j)) + '.</b></p>' +
       '<button type="button" class="b1" data-job="' + j.id + '">Open ' + esc(j.cc) + '</button></section>';
@@ -203,8 +210,17 @@
         '<button class="b1" type="submit">It’s fixed: ready to collect</button></form>';
     }
     if (j.status === 'quoted') h += '<p class="note">Waiting for the crew to approve the quote. You get an email.</p>';
-    if (j.status === 'fixed') h += '<p class="note">Ready. The crew collects it.</p>';
+    if (j.pickup && ['collected', 'cancelled'].indexOf(j.status) < 0) {
+      h += '<p class="m" style="margin:14px 0 6px">[Who collects it]</p><div class="q" style="padding:8px 0"><span><b>' + esc(j.pickup.name) + '</b> <span class="m mute">the next rider · ride starts ' + esc(niceD(j.pickup.start)) + '</span><br><span style="font-size:13px">Collects it here, not the crew. ' + (j.status === 'fixed' ? '' : 'They are told as soon as you mark it fixed.') + '</span></span></div>';
+      if (j.status === 'fixed' && !j.pickup.handed) h += '<p class="note' + (j.pickup.confirmed ? ' wax' : '') + '">' + (j.pickup.confirmed ? '<b>' + esc(j.pickup.first) + ' says they have the bike.</b> Confirm on your side to finish.' : 'Ready. Press this when ' + esc(j.pickup.first) + ' takes the bike. They confirm on their phone too.') + '</p><div class="acts"><button class="b1" data-do="handed" data-id="' + j.id + '">Handed over to ' + esc(j.pickup.first) + '</button></div>';
+      if (j.status === 'fixed' && j.pickup.handed) h += '<p class="note">Handed over. Waiting for ' + esc(j.pickup.first) + ' to confirm on their phone.</p>';
+    } else if (j.status === 'fixed') h += '<p class="note">Ready. The crew collects it.</p>';
     sheet(h);
+  }
+
+  function pickLine(j) {
+    var p = j.pickup;
+    return p.handed ? 'Handed over · waiting for ' + p.first + ' to confirm' : p.confirmed ? p.first + ' says they have it · confirm' : 'Ready · ' + p.first + ' collects it here';
   }
 
   function stockPicker() {

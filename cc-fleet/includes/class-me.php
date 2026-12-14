@@ -518,6 +518,7 @@ class CC_Fleet_Me {
 				</dl>
 				<?php endif; ?>
 				<?php echo CC_Fleet_Handover::rider_block( $l ); // phpcs:ignore ?>
+				<?php echo class_exists( 'CC_Fleet_Workshop' ) ? CC_Fleet_Workshop::rider_block( $l ) : ''; // phpcs:ignore -- collects at the bike shop ?>
 				<div class="cc-me__acts">
 					<?php if ( in_array( $l->status, array( 'approved', 'out' ), true ) ) : ?>
 					<a class="cc-me__btn" href="<?php echo esc_url( rest_url( CC_Fleet_REST::NS . '/me/loans/' . $l->id . '/calendar' ) ); ?>">Add to calendar</a>

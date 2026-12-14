@@ -230,7 +230,7 @@ add_shortcode( 'cc_ride_guide', function ( $atts, $content = '' ) {
 			. ( ! empty( $it['profile'] ) ? '<svg class="cc-gcard__prof" viewBox="0 0 300 36" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path class="cc-gcard__prof-fill" d="' . esc_attr( $it['profile'] ) . 'L300 36L0 36Z"/><path class="cc-gcard__prof-line" d="' . esc_attr( $it['profile'] ) . '"/></svg>' : '' )
 			. ( '' !== $it['text'] ? '<p class="cc-gcard__text">' . esc_html( $it['text'] ) . '</p>' : '' )
 			. ( '' !== $it['terrain'] ? '<ul class="cc-ride__facts cc-gcard__facts"><li><strong>Terrain</strong> ' . esc_html( $it['terrain'] ) . '</li></ul>' : '' )
-			. ( '' !== $it['link'] ? '<p class="cc-gcard__more"><a href="' . esc_url( $it['link'] ) . '" target="_blank" rel="noreferrer noopener">View on Strava ↗</a></p>' : '' )
+			. ( '' !== $it['link'] ? '<p class="cc-gcard__more"><a href="' . esc_url( $it['link'] ) . '" target="_blank" rel="noreferrer noopener">View on Strava →</a></p>' : '' )
 			. '</article>';
 		$cards[ $kind ] .= $card;
 	}

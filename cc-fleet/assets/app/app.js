@@ -187,7 +187,8 @@
 
   function jobLine(j) {
     var hot = j.status === 'quoted' || j.status === 'fixed';
-    var what = j.status === 'quoted' ? 'Quote ' + money(j.quote) + ': approve?' : j.status === 'fixed' ? 'Ready to collect · ' + money(j.final) : j.step;
+    var pk = j.pickup;
+    var what = j.status === 'quoted' ? 'Quote ' + money(j.quote) + ': approve?' : j.status === 'fixed' ? (pk ? (pk.handed ? 'Handed over · waiting for ' + pk.first + ' to confirm' : pk.confirmed ? pk.first + ' says they have it · shop to confirm' : 'Ready · ' + pk.first + ' collects at the shop') : 'Ready to collect · ' + money(j.final)) : j.step + (pk ? ' · ' + pk.first + ' collects at the shop' : '');
     return '<button type="button" class="ln' + (hot ? ' hot' : '') + '" data-job="' + j.id + '"><b>' + esc(j.cc) + '</b> · ' + esc(j.model) + '<span class="sub">' + esc(what) + ' · since ' + esc(j.since) + (j.needed && j.needed.date ? ' · needed ' + esc(short(j.needed.date)) : '') + (j.ready ? ' · ' + (j.readyLate ? '<b>ready ' + esc(short(j.ready)) + ', too late</b>' : 'ready ' + esc(short(j.ready))) : '') + ' →</span></button>';
   }
   function job(id) { for (var i = 0; i < (S.shopJobs || []).length; i++) if (S.shopJobs[i].id === id) return S.shopJobs[i]; return null; }
@@ -196,12 +197,16 @@
     var h = '<p class="m">[' + esc(S.shop) + ' · job #' + j.id + ' · ' + esc(j.step) + ']</p><h2>' + esc(j.cc + ' ' + j.model) + '</h2>';
     h += '<dl class="kv"><dt class="m">Problem</dt><dd>' + esc(j.problem) + '</dd><dt class="m">Needed next</dt><dd>' + esc(j.needed.when + (j.needed.note ? ' · ' + j.needed.note : '')) + '</dd>' + (j.ready ? '<dt class="m">Ready by</dt><dd>' + esc(nice(j.ready)) + (j.readyLate ? ' · <b>after it is needed</b>' : '') + '</dd>' : '') + (j.wheels ? '<dt class="m">Wheels</dt><dd>' + esc(j.wheels) + '</dd>' : '') + (j.tyres ? '<dt class="m">Tyres</dt><dd>' + esc(j.tyres) + '</dd>' : '') +
       (j.quote ? '<dt class="m">Quote</dt><dd>' + money(j.quote) + ' · ' + esc(j.quoteNote) + '</dd>' : '') + (j.final ? '<dt class="m">Invoice</dt><dd>' + money(j.final) + (j.invoice ? ' · ' + esc(j.invoice) : '') + (j.file ? ' · <a href="' + esc(j.file) + '" target="_blank" rel="noopener">file</a>' : '') + '</dd>' : '') +
-      (j.work ? '<dt class="m">Done</dt><dd>' + esc(j.work).replace(/\n/g, '<br>') + '</dd>' : '') + '</dl>';
+      (j.work ? '<dt class="m">Done</dt><dd>' + esc(j.work).replace(/\n/g, '<br>') + '</dd>' : '') +
+      (j.pickup ? '<dt class="m">Collected by</dt><dd><b>' + esc(j.pickup.name) + '</b> at the shop · ride starts ' + esc(nice(j.pickup.start)) + '<br>' + (j.pickup.handed ? 'Shop: handed over ✓' : 'Shop: not yet') + ' · ' + (j.pickup.confirmed ? 'Rider: confirmed ✓' : 'Rider: not yet') + '</dd>' : '') + '</dl>';
     if (j.photos.length) h += '<div>' + j.photos.map(function (u) { return '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="" style="width:72px;height:72px;object-fit:cover;border:1px solid #141217;border-radius:8px;margin:0 6px 6px 0"></a>'; }).join('') + '</div>';
     var A = [];
     if (['collected', 'cancelled'].indexOf(j.status) < 0) A.push('<input type="text" data-job-needed maxlength="190" placeholder="Needed again by? (the shop sees this)" value="' + esc(j.needed.note) + '"><button class="b2" data-job-do="needed" data-id="' + j.id + '">Save the note</button>');
     if (j.status === 'quoted') { A.push('<textarea rows="2" data-job-note placeholder="Note to the shop (optional)"></textarea>'); A.push('<button class="b1" data-job-do="approve" data-id="' + j.id + '">Approve ' + money(j.quote) + '</button>'); A.push('<button class="b2" data-job-do="decline" data-id="' + j.id + '">Decline</button>'); }
-    if (j.status === 'fixed') A.push('<button class="b1" data-job-do="collected" data-id="' + j.id + '">Collected: back in service</button>');
+    if (j.status === 'fixed' && !j.pickup) A.push('<button class="b1" data-job-do="collected" data-id="' + j.id + '">Collected: back in service</button>');
+    if (j.status === 'fixed' && j.pickup) A.push('<button class="b1" data-job-do="pickup_done" data-id="' + j.id + '">' + esc(j.pickup.first) + ' has the bike: close it for both</button>');
+    if (j.pickupNext) A.push('<button class="b2" data-job-do="pickup" data-id="' + j.id + '">' + esc(j.pickupNext.first) + ' collects it at the shop (ride from ' + esc(short(j.pickupNext.start)) + ')</button>');
+    if (j.pickup && ['collected', 'cancelled'].indexOf(j.status) < 0) A.push('<button class="b2" data-job-do="pickup_off" data-id="' + j.id + '">The crew collects instead</button>');
     if (['collected', 'cancelled', 'fixed'].indexOf(j.status) < 0) A.push('<button class="b2" data-job-do="cancel" data-id="' + j.id + '">Cancel the job</button>');
     A.push('<a class="b2" href="' + esc(C.shopUrl) + '">Open the workshop view</a>');
     sheet(h + '<div class="acts">' + A.join('') + '</div>');

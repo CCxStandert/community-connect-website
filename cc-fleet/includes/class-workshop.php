@@ -4,6 +4,10 @@
  * at /workshop/: received → quote → (crew approves above the limit) → fixed with the invoice →
  * the crew collects. Each job hangs off a workshop task (maintenance record) on the bike.
  *
+ * Or the next rider collects it at the shop: the crew sets that on the job, the shop presses
+ * "Handed over" and the rider confirms in My rides. Both together close the job, put the bike
+ * back in service and start the rider's loan. See the "Collected at the shop" block below.
+ *
  * Logins: crew and the bike shop use a password plus a second step (the Two Factor plugin, when it
  * is installed); riders keep their My rides links. The shop sees the riders who had the bike (name,
  * WhatsApp, email) so it can ask them what happened; riders agree to that in the sharing agreement.
@@ -28,6 +32,8 @@ class CC_Fleet_Workshop {
 		} );
 		add_action( 'template_redirect', array( __CLASS__, 'page' ), 0 );
 		add_action( 'rest_api_init', array( __CLASS__, 'routes' ) );
+		// A booking that is cancelled or declined no longer collects at the shop.
+		add_action( 'cc_fleet_loan_status', array( __CLASS__, 'on_loan_status' ), 30, 2 );
 
 		// Logins: the bike shop lands on its jobs; wp-admin only for its own profile (password, two-step).
 		add_filter( 'login_redirect', function ( $to, $requested, $user ) {
@@ -83,12 +89,30 @@ class CC_Fleet_Workshop {
 			needed_note varchar(190) NOT NULL DEFAULT '',
 			invoice_no varchar(60) NOT NULL DEFAULT '',
 			expense_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			pickup_loan bigint(20) unsigned NOT NULL DEFAULT 0,
+			handed_at datetime NULL,
+			handed_by bigint(20) unsigned NOT NULL DEFAULT 0,
+			confirmed_at datetime NULL,
 			created_at datetime NOT NULL,
 			updated_at datetime NOT NULL,
 			PRIMARY KEY  (id),
 			KEY maint (maint_id),
 			KEY status (status)
 		) $c;" );
+	}
+
+	/** The columns for "the next rider collects at the shop", for sites where the table upgrade did not add them. */
+	public static function ensure_columns() {
+		global $wpdb;
+		$t     = self::table();
+		$quiet = $wpdb->suppress_errors( true );
+		$have  = (array) $wpdb->get_col( "SHOW COLUMNS FROM `$t`", 0 ); // phpcs:ignore
+		foreach ( array( 'pickup_loan' => 'bigint(20) unsigned NOT NULL DEFAULT 0', 'handed_at' => 'datetime NULL', 'handed_by' => 'bigint(20) unsigned NOT NULL DEFAULT 0', 'confirmed_at' => 'datetime NULL' ) as $col => $def ) {
+			if ( $have && ! in_array( $col, $have, true ) ) {
+				$wpdb->query( "ALTER TABLE `$t` ADD COLUMN `$col` $def" ); // phpcs:ignore
+			}
+		}
+		$wpdb->suppress_errors( $quiet );
 	}
 
 	public static function add_role() {
@@ -397,33 +421,324 @@ class CC_Fleet_Workshop {
 				$exp  = $a > 0 ? self::expense( $job, $a, $inv, $note, $in['file'] ?? null, $off ) : 0;
 				self::set( $job->id, array( 'status' => 'fixed', 'final_amount' => $a, 'sales_off' => $off, 'invoice_no' => $inv, 'work_note' => $note, 'used_stock' => wp_json_encode( $used ), 'expense_id' => is_wp_error( $exp ) ? 0 : (int) $exp ), 'fixed, invoice R ' . number_format( $a, 2 ) . ( $off > 0 ? ', R ' . number_format( $off, 2 ) . ' taken off for stock sold' : '' ) . ( $used ? ', CC stock: ' . implode( ', ', $used ) : '' ) );
 				CC_Fleet_Records::save( 'maintenance', array( 'cost' => $a, 'description' => CC_Fleet_Records::get( 'maintenance', $job->maint_id )->description . "\n" . CC_Fleet_Handover::shop_name() . ': ' . $note ), $job->maint_id );
-				CC_Fleet_Emails::wl_crew_note( 'Ready to collect: ' . $bike, 'Ready at ' . CC_Fleet_Handover::shop_name(), array_filter( array( $bike, $note, 'Invoice' . ( $inv ? ' ' . $inv : '' ) . ': R ' . number_format( $a, 2 ) . ( $job->rider_pays ? ' (the rider pays: send them the payment link in the crew app)' : '' ), $off > 0 ? 'Taken off for stock the shop sold: R ' . number_format( $off, 2 ) . ' · to pay: R ' . number_format( $pay, 2 ) : '' ) ), CC_Fleet_App::url() . '#today', 'Open the crew app' );
+				$pl = self::pickup_loan( $job );
+				CC_Fleet_Emails::wl_crew_note( ( $pl ? 'Ready at the shop, ' . self::first_name( $pl ) . ' collects: ' : 'Ready to collect: ' ) . $bike, $pl ? 'Ready: ' . self::first_name( $pl ) . ' collects it at ' . CC_Fleet_Handover::shop_name() : 'Ready at ' . CC_Fleet_Handover::shop_name(), array_filter( array( $bike, $note, $pl ? self::rider_name( $pl ) . ' has been told it is ready. Nothing for you to collect.' : '', 'Invoice' . ( $inv ? ' ' . $inv : '' ) . ': R ' . number_format( $a, 2 ) . ( $job->rider_pays ? ' (the rider pays: send them the payment link in the crew app)' : '' ), $off > 0 ? 'Taken off for stock the shop sold: R ' . number_format( $off, 2 ) . ' · to pay: R ' . number_format( $pay, 2 ) : '' ) ), CC_Fleet_App::url() . '#today', 'Open the crew app' );
+				$fixed = self::get( $job->id );
+				if ( $pl ) {
+					self::tell_rider_ready( $fixed, $pl );
+					return 'Done. ' . self::first_name( $pl ) . ' is told the bike is ready to collect from you. Press “Handed over” when they take it.' . ( $off > 0 ? ' R ' . number_format( $off, 2 ) . ' from your sales is taken off: Community Connect pays R ' . number_format( $pay, 2 ) . '.' : '' ) . ( is_wp_error( $exp ) ? ' (The invoice file didn’t attach: ' . $exp->get_error_message() . ' Email it to the crew.)' : '' );
+				}
 				return 'Done. The crew is told the bike is ready to collect.' . ( $off > 0 ? ' R ' . number_format( $off, 2 ) . ' from your sales is taken off: Community Connect pays R ' . number_format( $pay, 2 ) . '.' : '' ) . ( is_wp_error( $exp ) ? ' (The invoice file didn’t attach: ' . $exp->get_error_message() . ' Email it to the crew.)' : '' );
 
 			case 'collected':
 				if ( 'fixed' !== $job->status || ! current_user_can( 'manage_cc_fleet' ) ) {
 					break;
 				}
-				self::set( $job->id, array( 'status' => 'collected' ), 'collected by the crew' );
-				CC_Fleet_Records::save( 'maintenance', array( 'status' => 'completed', 'work_date' => CC_Fleet_Settings::today() ), $job->maint_id );
-				CC_Fleet_Records::sync_bike_state( $job->maint_id );
-				if ( $job->case_id ) {
-					$c = CC_Fleet_Handover::get_case( $job->case_id );
-					if ( $c && $c->liable && (float) $c->amount <= 0 ) {
-						CC_Fleet_Handover::set_case( $c->id, array( 'amount' => (float) $job->final_amount ), 'amount from the shop invoice' );
-					}
+				if ( self::pickup_loan( $job ) ) {
+					return new WP_Error( 'cc_shop', self::first_name( self::pickup_loan( $job ) ) . ' collects this bike at the shop. Choose “The crew collects instead” first, or close the handover for them.' );
 				}
-				CC_Fleet_Handover::sync_done();
+				self::close_job( $job, 'collected by the crew' );
 				return 'Collected. ' . ( 'active' === CC_Fleet_Bikes::get( $job->bike_id, 'state' ) ? 'The bike is back in service.' : 'Other tasks are still open on the bike.' );
+
+			// ----- The next rider collects at the shop -----
+			case 'pickup':
+				if ( ! current_user_can( 'manage_cc_fleet' ) || in_array( $job->status, array( 'collected', 'cancelled' ), true ) ) {
+					break;
+				}
+				return self::set_pickup( $job );
+
+			case 'pickup_off':
+				if ( ! current_user_can( 'manage_cc_fleet' ) || in_array( $job->status, array( 'collected', 'cancelled' ), true ) || ! $job->pickup_loan ) {
+					break;
+				}
+				return self::clear_pickup( $job, true );
+
+			case 'handed':
+				$loan = self::pickup_loan( $job );
+				if ( 'fixed' !== $job->status || ! $loan ) {
+					break;
+				}
+				if ( $job->handed_at ) {
+					return 'Already marked as handed over. Waiting for ' . self::first_name( $loan ) . ' to confirm.';
+				}
+				$job = self::set( $job->id, array( 'handed_at' => current_time( 'mysql' ), 'handed_by' => get_current_user_id() ), 'handed over to ' . self::rider_name( $loan ) . ' at the shop' );
+				if ( $job->confirmed_at ) {
+					return self::finish_pickup( $job, $loan, 'the shop and the rider confirmed' );
+				}
+				$r = CC_Fleet_Riders::get( $loan->rider_id );
+				if ( $r && $r->email ) {
+					CC_Fleet_Emails::rider_note( $loan, $r, 'Please confirm: you have the ' . $bike, 'One tap: confirm you have the bike', array(
+						CC_Fleet_Handover::shop_name() . ' has marked ' . $bike . ' as handed over to you.',
+						'Please confirm it in My rides. That starts your ride.',
+						'Not you, or something is off with the bike? Tell us on WhatsApp before you ride.',
+					), array( array( 'Confirm in My rides', self::me_url( $loan ) ) ) );
+				}
+				CC_Fleet_Emails::wl_crew_note( 'Handed over at the shop: ' . $bike, 'Waiting for ' . self::first_name( $loan ) . ' to confirm', array( $bike, CC_Fleet_Handover::shop_name() . ' handed it to ' . self::rider_name( $loan ) . '.', 'The ride starts when ' . self::first_name( $loan ) . ' confirms in My rides. You can also close it for them in the crew app.' ), CC_Fleet_App::url() . '#today', 'Open the crew app' );
+				return 'Handed over. ' . self::first_name( $loan ) . ' gets an email to confirm on their side.';
+
+			case 'pickup_done':
+				$loan = self::pickup_loan( $job );
+				if ( 'fixed' !== $job->status || ! $loan || ! current_user_can( 'manage_cc_fleet' ) ) {
+					break;
+				}
+				return self::finish_pickup( $job, $loan, 'closed by the crew' );
 
 			case 'cancel':
 				if ( ! current_user_can( 'manage_cc_fleet' ) || in_array( $job->status, array( 'collected', 'cancelled' ), true ) ) {
 					break;
 				}
+				if ( $job->pickup_loan ) {
+					self::clear_pickup( $job, true );
+				}
 				self::set( $job->id, array( 'status' => 'cancelled' ), 'cancelled by the crew' );
 				return 'Cancelled.';
 		}
 		return new WP_Error( 'cc_shop', 'That doesn’t apply to this job right now.' );
+	}
+
+	/** Closes a fixed job: the task is done, the bike goes back in service unless other tasks are open. */
+	private static function close_job( $job, $log ) {
+		self::set( $job->id, array( 'status' => 'collected' ), $log );
+		CC_Fleet_Records::save( 'maintenance', array( 'status' => 'completed', 'work_date' => CC_Fleet_Settings::today() ), $job->maint_id );
+		CC_Fleet_Records::sync_bike_state( $job->maint_id );
+		if ( $job->case_id ) {
+			$c = CC_Fleet_Handover::get_case( $job->case_id );
+			if ( $c && $c->liable && (float) $c->amount <= 0 ) {
+				CC_Fleet_Handover::set_case( $c->id, array( 'amount' => (float) $job->final_amount ), 'amount from the shop invoice' );
+			}
+		}
+		CC_Fleet_Handover::sync_done();
+	}
+
+	/* =========================================================
+	 * Collected at the shop: the next rider takes the bike straight from the workshop
+	 *
+	 * The crew sets it on the job ("pickup"). From then on the rider's pick-up is the shop. When the
+	 * job is fixed the rider is told it is ready. The handover takes two clicks: "Handed over" by the
+	 * shop and "I've collected the bike" by the rider in My rides, in either order. Both together
+	 * close the job and start the loan. The crew can close it for either side, or take it back
+	 * ("pickup_off": the crew collects after all).
+	 * ========================================================= */
+
+	/** The loan whose rider collects this job's bike at the shop: still confirmed, same bike. Else null. */
+	public static function pickup_loan( $job ) {
+		if ( ! $job || empty( $job->pickup_loan ) ) {
+			return null;
+		}
+		$l = CC_Fleet_Loans::get( (int) $job->pickup_loan );
+		return $l && 'approved' === $l->status && (int) $l->bike_id === (int) $job->bike_id ? $l : null;
+	}
+
+	/** The next confirmed loan on this bike: the rider who could collect it at the shop. */
+	public static function next_loan_for( $bike_id ) {
+		global $wpdb;
+		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . CC_Fleet_Loans::table() . " WHERE bike_id = %d AND status = 'approved' AND end_date >= %s ORDER BY start_date ASC LIMIT 1", $bike_id, CC_Fleet_Settings::today() ) );
+	}
+
+	/** The open job a loan's rider collects at the shop, if any. */
+	public static function job_for_loan( $loan_id ) {
+		global $wpdb;
+		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE pickup_loan = %d AND status NOT IN ('collected','cancelled') ORDER BY id DESC LIMIT 1", $loan_id ) );
+	}
+
+	private static function rider_name( $loan ) {
+		$r = $loan ? CC_Fleet_Riders::get( $loan->rider_id ) : null;
+		return $r && $r->name ? (string) $r->name : 'the rider';
+	}
+
+	private static function first_name( $loan ) {
+		return strtok( self::rider_name( $loan ), ' ' ) ?: 'the rider';
+	}
+
+	private static function me_url( $loan ) {
+		return class_exists( 'CC_Fleet_Me' ) ? CC_Fleet_Me::page_url() . '#loan-' . (int) $loan->id : home_url( '/' );
+	}
+
+	/** "Woodstock Cycleworks, 12 Some Road" / phone / opening hours, as the rider's pick-up. */
+	private static function shop_pickup() {
+		$name = CC_Fleet_Handover::shop_name();
+		$addr = trim( (string) CC_Fleet_Settings::get( 'shop_address' ) );
+		return array(
+			'pickup_mode'    => 'address',
+			'pickup_place'   => $name . ( $addr ? ', ' . $addr : '' ),
+			'pickup_contact' => trim( (string) CC_Fleet_Settings::get( 'shop_phone' ) ),
+			'pickup_time'    => trim( (string) CC_Fleet_Settings::get( 'shop_hours' ) ),
+		);
+	}
+
+	private static function shop_where() {
+		$p = self::shop_pickup();
+		return implode( ' · ', array_filter( array( $p['pickup_place'], $p['pickup_contact'], $p['pickup_time'] ) ) );
+	}
+
+	private static function tell_rider_ready( $job, $loan ) {
+		$r = CC_Fleet_Riders::get( $loan->rider_id );
+		if ( ! $r || ! $r->email ) {
+			return false;
+		}
+		$bike = CC_Fleet_Bikes::label( $job->bike_id );
+		return CC_Fleet_Emails::rider_note( $loan, $r, 'Ready to collect: ' . $bike, 'Your bike is ready at ' . CC_Fleet_Handover::shop_name(), array(
+			$bike . ' is ready for you. Collect it here: ' . self::shop_where() . '.',
+			'When you have the bike, confirm it in My rides. The shop confirms on their side too, and that starts your ride.',
+			'Your booking starts on ' . wp_date( 'D j M', strtotime( $loan->start_date . ' 12:00:00' ) ) . '. Give the bike a quick check before you roll.',
+		), array( array( 'Open My rides', self::me_url( $loan ) ) ) );
+	}
+
+	/** The crew: the next confirmed rider collects this bike at the shop. */
+	private static function set_pickup( $job ) {
+		global $wpdb;
+		$bike = CC_Fleet_Bikes::label( $job->bike_id );
+		$loan = self::next_loan_for( $job->bike_id );
+		if ( ! $loan ) {
+			return new WP_Error( 'cc_shop', 'No confirmed booking is waiting for this bike. Approve the next rider first.' );
+		}
+		if ( (int) $job->pickup_loan === (int) $loan->id ) {
+			return self::first_name( $loan ) . ' is already set to collect it at the shop.';
+		}
+		$giver = ! empty( $loan->handoff_from ) ? CC_Fleet_Loans::get( (int) $loan->handoff_from ) : null;
+		if ( $giver && 'out' === $giver->status ) {
+			return new WP_Error( 'cc_shop', self::first_name( $giver ) . ' still has this bike and hands it straight to ' . self::first_name( $loan ) . '. Close that ride first.' );
+		}
+		if ( $giver ) {
+			$wpdb->update( CC_Fleet_Loans::table(), array( 'handoff_from' => 0 ), array( 'id' => (int) $loan->id ) ); // The bike comes from the shop now, not from the rider before.
+		}
+		CC_Fleet_Loans::update( $loan->id, self::shop_pickup(), true );
+		$job = self::set( $job->id, array( 'pickup_loan' => (int) $loan->id, 'handed_at' => null, 'handed_by' => 0, 'confirmed_at' => null ), 'the next rider collects at the shop: ' . self::rider_name( $loan ) );
+		CC_Fleet_Install::log( 'loan', $loan->id, 'pick-up at the shop', CC_Fleet_Handover::shop_name() . ' · job #' . $job->id );
+		$loan  = CC_Fleet_Loans::get( $loan->id );
+		$start = wp_date( 'D j M', strtotime( $loan->start_date . ' 12:00:00' ) );
+		$r     = CC_Fleet_Riders::get( $loan->rider_id );
+		if ( 'fixed' === $job->status ) {
+			self::tell_rider_ready( $job, $loan );
+		} elseif ( $r && $r->email ) {
+			CC_Fleet_Emails::rider_note( $loan, $r, 'Your pick-up: ' . CC_Fleet_Handover::shop_name(), 'You collect your bike at ' . CC_Fleet_Handover::shop_name(), array(
+				$bike . ' is at the bike shop for a check before your ride. You collect it there: ' . self::shop_where() . '.',
+				'We email you as soon as it is ready. Please wait for that mail before you go.',
+				'When you have the bike, confirm it in My rides. The shop confirms on their side too, and that starts your ride.',
+			), array( array( 'Open My rides', self::me_url( $loan ) ) ) );
+		}
+		self::email_shop( self::first_name( $loan ) . ' collects ' . $bike . ' from you', 'The next rider collects this bike from you', array_values( array_filter( array(
+			$bike,
+			'Collected by: ' . self::rider_name( $loan ) . ' · their ride starts ' . $start,
+			'fixed' === $job->status ? 'The bike is ready: they have been told.' : 'They are told as soon as you mark it fixed.',
+			'When they take the bike, press “Handed over” on the job. They confirm on their phone too.',
+		) ) ) );
+		return self::first_name( $loan ) . ' collects it at the shop. ' . ( $r && $r->email ? 'They and the shop have been emailed.' : 'The shop has been emailed; the rider has no email on file, so tell them yourself.' );
+	}
+
+	/** Takes the shop pick-up off again. $tell: email the rider and the shop that the crew collects after all. */
+	private static function clear_pickup( $job, $tell ) {
+		$loan = $job->pickup_loan ? CC_Fleet_Loans::get( (int) $job->pickup_loan ) : null;
+		$bike = CC_Fleet_Bikes::label( $job->bike_id );
+		self::set( $job->id, array( 'pickup_loan' => 0, 'handed_at' => null, 'handed_by' => 0, 'confirmed_at' => null ), 'the crew collects after all' );
+		if ( $loan && 'approved' === $loan->status ) {
+			$ours = self::shop_pickup();
+			if ( (string) $loan->pickup_place === $ours['pickup_place'] ) {
+				CC_Fleet_Loans::update( $loan->id, array( 'pickup_mode' => '', 'pickup_place' => '', 'pickup_contact' => '', 'pickup_time' => '' ), true );
+			}
+			CC_Fleet_Install::log( 'loan', $loan->id, 'pick-up at the shop is off', 'job #' . $job->id );
+			$r = CC_Fleet_Riders::get( $loan->rider_id );
+			if ( $tell && $r && $r->email ) {
+				CC_Fleet_Emails::rider_note( CC_Fleet_Loans::get( $loan->id ), $r, 'Change of plan for your pick-up', 'Please don’t go to the bike shop', array(
+					'We collect ' . $bike . ' from ' . CC_Fleet_Handover::shop_name() . ' ourselves after all.',
+					'We’ll confirm where and when you get the bike.',
+				), array( array( 'Open My rides', self::me_url( $loan ) ) ) );
+			}
+		}
+		if ( $tell ) {
+			self::email_shop( 'Change: the crew collects ' . $bike, 'The crew collects this bike after all', array( $bike, $loan ? self::rider_name( $loan ) . ' will not come to collect it.' : '', 'Please hand it to the crew only.' ) );
+		}
+		return 'Done. The crew collects this bike. ' . ( $tell ? 'The rider and the shop have been told.' : '' );
+	}
+
+	/** A booking that is no longer on (cancelled, declined, back on the waiting list): the crew collects, and the shop is told. */
+	public static function on_loan_status( $loan_id, $status ) {
+		if ( in_array( $status, array( 'approved', 'out' ), true ) ) {
+			return;
+		}
+		$job = self::job_for_loan( (int) $loan_id );
+		if ( ! $job ) {
+			return;
+		}
+		$loan = CC_Fleet_Loans::get( (int) $loan_id );
+		self::clear_pickup( $job, false );
+		self::email_shop( 'Change: the crew collects ' . CC_Fleet_Bikes::label( $job->bike_id ), 'The crew collects this bike after all', array( CC_Fleet_Bikes::label( $job->bike_id ), ( $loan ? self::rider_name( $loan ) : 'The rider' ) . ' will not come to collect it: that booking is off.', 'Please hand it to the crew only.' ) );
+	}
+
+	/** The rider's click in My rides: "I've collected the bike". */
+	public static function rider_confirm( $loan ) {
+		$job = self::job_for_loan( $loan->id );
+		if ( ! $job || ! self::pickup_loan( $job ) ) {
+			return new WP_Error( 'cc_shop', 'This bike isn’t waiting for you at the shop.' );
+		}
+		if ( 'fixed' !== $job->status ) {
+			return new WP_Error( 'cc_shop', 'The shop hasn’t marked the bike as ready yet. Please ask them, or WhatsApp the crew.' );
+		}
+		if ( $job->confirmed_at ) {
+			return 'Thanks, you’ve already confirmed. Waiting for ' . CC_Fleet_Handover::shop_name() . ' to confirm the handover.';
+		}
+		$job = self::set( $job->id, array( 'confirmed_at' => current_time( 'mysql' ) ), self::rider_name( $loan ) . ' confirmed they have the bike' );
+		if ( $job->handed_at ) {
+			$res = self::finish_pickup( $job, $loan, 'the shop and the rider confirmed' );
+			return is_wp_error( $res ) ? $res : 'Thanks! The bike is yours until ' . wp_date( 'D j M', strtotime( $loan->end_date . ' 12:00:00' ) ) . '. Enjoy the ride.';
+		}
+		$bike = CC_Fleet_Bikes::label( $job->bike_id );
+		self::email_shop( self::first_name( $loan ) . ' says they have ' . $bike, 'Please confirm the handover', array( $bike, self::rider_name( $loan ) . ' confirmed that they collected the bike.', 'Press “Handed over” on the job to finish. Not handed over? Tell the crew right away.' ) );
+		CC_Fleet_Emails::wl_crew_note( 'Rider confirmed, shop has not yet: ' . $bike, self::first_name( $loan ) . ' says they have the bike', array( $bike, self::rider_name( $loan ) . ' confirmed in My rides that they collected it at ' . CC_Fleet_Handover::shop_name() . '.', 'The shop still has to press “Handed over”. You can also close it in the crew app.' ), CC_Fleet_App::url() . '#today', 'Open the crew app' );
+		return 'Thanks! We’ve asked ' . CC_Fleet_Handover::shop_name() . ' to confirm on their side. Then your ride is on.';
+	}
+
+	/** Both sides confirmed (or the crew closed it): the job is done, the bike is in service, the loan starts. */
+	private static function finish_pickup( $job, $loan, $how ) {
+		$bike = CC_Fleet_Bikes::label( $job->bike_id );
+		self::set( $job->id, array( 'handed_at' => $job->handed_at ?: current_time( 'mysql' ), 'confirmed_at' => $job->confirmed_at ?: current_time( 'mysql' ) ), 'collected at the shop by ' . self::rider_name( $loan ) . ' (' . $how . ')' );
+		self::close_job( self::get( $job->id ), 'collected by the rider at the shop' );
+		// The rider has the bike in their hands: start the loan even if another task keeps the bike flagged.
+		$res = CC_Fleet_Loans::set_status( $loan->id, 'out', false, true );
+		CC_Fleet_Install::log( 'loan', $loan->id, 'collected at the shop', CC_Fleet_Handover::shop_name() . ' · job #' . $job->id . ' · ' . $how );
+		$open = 'active' !== CC_Fleet_Bikes::get( $job->bike_id, 'state' );
+		CC_Fleet_Emails::wl_crew_note( 'Collected at the shop: ' . $bike, $bike . ' is out with ' . self::first_name( $loan ), array_values( array_filter( array(
+			self::rider_name( $loan ) . ' collected it at ' . CC_Fleet_Handover::shop_name() . ' (' . $how . ').',
+			is_wp_error( $res ) ? 'The loan could not be started: ' . $res->get_error_message() . ' Please start it in the crew app.' : 'The loan has started. It runs until ' . wp_date( 'D j M', strtotime( $loan->end_date . ' 12:00:00' ) ) . '.',
+			$open ? 'Other tasks are still open on this bike: have a look.' : '',
+		) ) ), CC_Fleet_App::url() . '#today', 'Open the crew app' );
+		return 'Done: ' . $bike . ' is out with ' . self::first_name( $loan ) . '.' . ( is_wp_error( $res ) ? ' The loan could not be started: ' . $res->get_error_message() : '' );
+	}
+
+	/** What My rides shows the rider who collects at the shop. */
+	public static function rider_block( $l ) {
+		if ( 'approved' !== $l->status ) {
+			return '';
+		}
+		$job = self::job_for_loan( $l->id );
+		if ( ! $job || ! self::pickup_loan( $job ) ) {
+			return '';
+		}
+		$shop = CC_Fleet_Handover::shop_name();
+		if ( 'fixed' !== $job->status ) {
+			return '<p class="cc-me__info">Your bike is at ' . esc_html( $shop ) . ' for a check. We email you when it is ready to collect there.</p>';
+		}
+		if ( $job->confirmed_at ) {
+			return '<p class="cc-me__info">Thanks, you’ve confirmed. Waiting for ' . esc_html( $shop ) . ' to confirm the handover on their side.</p>';
+		}
+		return '<form class="cc-me__form cc-me__form--ask" data-form="collected"><p class="cc-me__ftitle">' . esc_html( $job->handed_at ? 'Confirm: you have the bike' : 'Ready to collect at ' . $shop ) . '</p>'
+			. '<p class="cc-me__fnote">' . esc_html( $job->handed_at ? $shop . ' has marked it as handed over to you.' : self::shop_where() ) . '</p>'
+			. '<button type="submit" class="cc-me__btn cc-me__btn--fill">I’ve collected the bike</button>'
+			. '<p class="cc-me__fnote">Press it when the bike is in your hands. The shop confirms on their side too, and that starts your ride.</p></form>';
+	}
+
+	/** What the shop and the crew see about the collection on a job. The shop only gets the rider's name. */
+	private static function pickup_row( $j ) {
+		$crew = current_user_can( 'manage_cc_fleet' );
+		$loan = self::pickup_loan( $j );
+		$next = ! $loan && $crew && ! in_array( $j->status, array( 'collected', 'cancelled' ), true ) ? self::next_loan_for( $j->bike_id ) : null;
+		return array(
+			'pickup'     => $loan ? array(
+				'loan' => (int) $loan->id, 'name' => self::rider_name( $loan ), 'first' => self::first_name( $loan ), 'start' => (string) $loan->start_date,
+				'handed' => (bool) $j->handed_at, 'confirmed' => (bool) $j->confirmed_at,
+			) : null,
+			'pickupNext' => $next ? array( 'loan' => (int) $next->id, 'first' => self::first_name( $next ), 'start' => (string) $next->start_date ) : null,
+		);
 	}
 
 	/** CC-owned spares on the bike shop's shelf. */
@@ -574,7 +889,7 @@ class CC_Fleet_Workshop {
 			'file'     => $e && $e->file && current_user_can( 'manage_cc_fleet' ) ? CC_Fleet_Expenses::file_url( $e ) : '',
 			'since'    => mysql2date( 'j M', $j->created_at ),
 			'updated'  => mysql2date( 'j M H:i', $j->updated_at ),
-		);
+		) + self::pickup_row( $j );
 	}
 
 	/* =========================================================
@@ -633,6 +948,26 @@ class CC_Fleet_Workshop {
 		};
 		register_rest_route( $ns, '/shop/state', array( 'methods' => 'GET', 'permission_callback' => $perm, 'callback' => array( __CLASS__, 'api_state' ) ) );
 		register_rest_route( $ns, '/shop/action', array( 'methods' => 'POST', 'permission_callback' => $perm, 'callback' => array( __CLASS__, 'api_action' ) ) );
+		// The rider in My rides (checked inside: their own loan, by the My rides cookie).
+		register_rest_route( $ns, '/me/loans/(?P<id>\d+)/collected', array( 'methods' => 'POST', 'permission_callback' => '__return_true', 'callback' => array( __CLASS__, 'api_me_collected' ) ) );
+	}
+
+	public static function api_me_collected( WP_REST_Request $req ) {
+		$r = class_exists( 'CC_Fleet_Me' ) ? CC_Fleet_Me::current() : null;
+		if ( ! $r ) {
+			return new WP_Error( 'cc_signed_out', 'Open the link from your email again.', array( 'status' => 401 ) );
+		}
+		$l = CC_Fleet_Loans::get( (int) $req['id'] );
+		if ( ! $l || (int) $l->rider_id !== (int) $r->id ) {
+			return new WP_Error( 'cc_not_found', 'That booking isn’t yours.', array( 'status' => 404 ) );
+		}
+		$res = self::rider_confirm( $l );
+		if ( is_wp_error( $res ) ) {
+			return new WP_REST_Response( array( 'ok' => false, 'message' => $res->get_error_message() ), 400 );
+		}
+		$out = new WP_REST_Response( array( 'ok' => true, 'message' => $res, 'reload' => true ) );
+		$out->header( 'Cache-Control', 'private, no-store' );
+		return $out;
 	}
 
 	public static function api_state() {

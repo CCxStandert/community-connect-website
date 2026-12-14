@@ -98,6 +98,9 @@ class CC_Fleet_Install {
 			if ( $from && $from < 29 ) {
 				CC_Fleet_Stock::migrate_places(); // Stock: "kept at the bike shop" becomes a number of pieces on the shop's shelf.
 			}
+			if ( $from < 30 ) {
+				CC_Fleet_Workshop::ensure_columns(); // The next rider collects at the shop: who, handed over, confirmed.
+			}
 			update_option( 'cc_fleet_db_version', CC_FLEET_DB_VERSION, false );
 		}
 	}
