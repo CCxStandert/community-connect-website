@@ -400,6 +400,18 @@ class CC_Fleet_Loans {
 				// The crew chose to lend out a long-term bike for these dates; the assignment itself stays.
 				$clash = array_values( array_filter( $clash, function ( $c ) { return 'assigned' !== $c->status; } ) );
 			}
+			if ( ( 'approved' === $loan->status && 'out' === $status ) || ( 'out' === $loan->status && 'approved' === $status ) ) {
+				// Handing over a confirmed booking (or undoing that): its dates were settled when it was approved, so a
+				// later booking that sits close behind it must not stop the handover. Only a bike that is still out
+				// with someone else, or with its long-term rider, does.
+				$clash = array_values( array_filter( $clash, function ( $c ) { return in_array( $c->status, array( 'out', 'assigned' ), true ); } ) );
+				foreach ( $clash as $c ) {
+					if ( 'out' === $c->status && 'out' === $status ) {
+						$who = CC_Fleet_Riders::get( $c->rider_id );
+						return new WP_Error( 'cc_conflict', sprintf( 'This bike is still out with %s (loan #%d). Mark that loan returned first.', $who && $who->name ? $who->name : 'another rider', (int) $c->id ) );
+					}
+				}
+			}
 			if ( $clash ) {
 				return self::clash_error( $clash ) ?: new WP_Error( 'cc_conflict', 'Another approved loan overlaps these dates.' );
 			}

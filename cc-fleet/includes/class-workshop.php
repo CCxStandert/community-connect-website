@@ -89,6 +89,7 @@ class CC_Fleet_Workshop {
 			needed_note varchar(190) NOT NULL DEFAULT '',
 			invoice_no varchar(60) NOT NULL DEFAULT '',
 			expense_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			invoice_due tinyint(1) NOT NULL DEFAULT 0,
 			pickup_loan bigint(20) unsigned NOT NULL DEFAULT 0,
 			handed_at datetime NULL,
 			handed_by bigint(20) unsigned NOT NULL DEFAULT 0,
@@ -101,13 +102,13 @@ class CC_Fleet_Workshop {
 		) $c;" );
 	}
 
-	/** The columns for "the next rider collects at the shop", for sites where the table upgrade did not add them. */
+	/** The columns for "the next rider collects at the shop" and "finished, the invoice follows", for sites where the table upgrade did not add them. */
 	public static function ensure_columns() {
 		global $wpdb;
 		$t     = self::table();
 		$quiet = $wpdb->suppress_errors( true );
 		$have  = (array) $wpdb->get_col( "SHOW COLUMNS FROM `$t`", 0 ); // phpcs:ignore
-		foreach ( array( 'pickup_loan' => 'bigint(20) unsigned NOT NULL DEFAULT 0', 'handed_at' => 'datetime NULL', 'handed_by' => 'bigint(20) unsigned NOT NULL DEFAULT 0', 'confirmed_at' => 'datetime NULL' ) as $col => $def ) {
+		foreach ( array( 'invoice_due' => 'tinyint(1) NOT NULL DEFAULT 0', 'pickup_loan' => 'bigint(20) unsigned NOT NULL DEFAULT 0', 'handed_at' => 'datetime NULL', 'handed_by' => 'bigint(20) unsigned NOT NULL DEFAULT 0', 'confirmed_at' => 'datetime NULL' ) as $col => $def ) {
 			if ( $have && ! in_array( $col, $have, true ) ) {
 				$wpdb->query( "ALTER TABLE `$t` ADD COLUMN `$col` $def" ); // phpcs:ignore
 			}
@@ -165,7 +166,13 @@ class CC_Fleet_Workshop {
 
 	public static function open_jobs() {
 		global $wpdb;
-		return $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE status NOT IN ('collected','cancelled') OR ( status = 'collected' AND updated_at >= %s ) ORDER BY FIELD(status,'quoted','sent','received','approved','fixed','collected'), id ASC", gmdate( 'Y-m-d', strtotime( '-14 days' ) ) ) );
+		$since = gmdate( 'Y-m-d', strtotime( '-14 days' ) );
+		$jobs  = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE status NOT IN ('collected','cancelled') OR ( status = 'collected' AND updated_at >= %s ) ORDER BY FIELD(status,'quoted','sent','received','approved','fixed','collected'), id ASC", $since ) );
+		// Collected longer ago, but the shop's invoice is still to come: it stays on both lists until it is in.
+		$quiet = $wpdb->suppress_errors( true );
+		$owed  = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table() . " WHERE status = 'collected' AND invoice_due = 1 AND updated_at < %s ORDER BY id ASC", $since ) );
+		$wpdb->suppress_errors( $quiet );
+		return array_merge( $jobs, $owed );
 	}
 
 	private static function set( $id, array $d, $log ) {
@@ -429,6 +436,67 @@ class CC_Fleet_Workshop {
 					return 'Done. ' . self::first_name( $pl ) . ' is told the bike is ready to collect from you. Press “Handed over” when they take it.' . ( $off > 0 ? ' R ' . number_format( $off, 2 ) . ' from your sales is taken off: Community Connect pays R ' . number_format( $pay, 2 ) . '.' : '' ) . ( is_wp_error( $exp ) ? ' (The invoice file didn’t attach: ' . $exp->get_error_message() . ' Email it to the crew.)' : '' );
 				}
 				return 'Done. The crew is told the bike is ready to collect.' . ( $off > 0 ? ' R ' . number_format( $off, 2 ) . ' from your sales is taken off: Community Connect pays R ' . number_format( $pay, 2 ) . '.' : '' ) . ( is_wp_error( $exp ) ? ' (The invoice file didn’t attach: ' . $exp->get_error_message() . ' Email it to the crew.)' : '' );
+
+			// Finished, the invoice follows: anyone at the shop can press it, the invoice is added when the owner is in.
+			case 'ready':
+				if ( ! in_array( $job->status, array( 'approved', 'received' ), true ) ) {
+					break;
+				}
+				$note = sanitize_textarea_field( (string) ( $in['note'] ?? '' ) );
+				self::set( $job->id, array( 'status' => 'fixed', 'invoice_due' => 1, 'work_note' => $note ), 'finished, invoice to follow' );
+				if ( '' !== $note && $job->maint_id ) {
+					CC_Fleet_Records::save( 'maintenance', array( 'description' => CC_Fleet_Records::get( 'maintenance', $job->maint_id )->description . "\n" . CC_Fleet_Handover::shop_name() . ': ' . $note ), $job->maint_id );
+				}
+				$pl = self::pickup_loan( $job );
+				$q  = (float) $job->quote_amount;
+				CC_Fleet_Emails::wl_crew_note( ( $pl ? 'Ready at the shop, ' . self::first_name( $pl ) . ' collects: ' : 'Ready to collect: ' ) . $bike, $pl ? 'Ready: ' . self::first_name( $pl ) . ' collects it at ' . CC_Fleet_Handover::shop_name() : 'Ready at ' . CC_Fleet_Handover::shop_name(), array_values( array_filter( array(
+					$bike, $note, $pl ? self::rider_name( $pl ) . ' has been told it is ready. Nothing for you to collect.' : '',
+					'The invoice follows: ' . CC_Fleet_Handover::shop_name() . ' adds it later. You get an email when it is in.',
+					'approved' === $job->status ? 'Approved quote: R ' . number_format( $q, 2 ) . '.' : ( $q > 0 ? 'The quote of R ' . number_format( $q, 2 ) . ' for this job was not approved.' : 'No quote was sent for this job, so the amount is not known yet. The shop’s limit without a quote is R ' . number_format( self::limit(), 0 ) . '.' ),
+				) ) ), CC_Fleet_App::url() . '#today', 'Open the crew app' );
+				if ( $pl ) {
+					self::tell_rider_ready( self::get( $job->id ), $pl );
+					return 'Done. ' . self::first_name( $pl ) . ' is told the bike is ready to collect from you. Press “Handed over” when they take it. Add the invoice when you can.';
+				}
+				return 'Done. The crew is told the bike is ready to collect. Add the invoice when you can.';
+
+			case 'invoice':
+				if ( empty( $job->invoice_due ) || ! in_array( $job->status, array( 'fixed', 'collected' ), true ) ) {
+					break;
+				}
+				$a    = $money( 'amount' );
+				$inv  = sanitize_text_field( (string) ( $in['invoice'] ?? '' ) );
+				$more = sanitize_textarea_field( (string) ( $in['note'] ?? '' ) );
+				if ( $a <= 0 && empty( $in['none'] ) && ! array_filter( array_map( 'intval', (array) ( $in['used'] ?? array() ) ) ) ) {
+					return new WP_Error( 'cc_shop', 'Add the final amount of the invoice, or tick that there is nothing to invoice.' );
+				}
+				$used = self::use_stock( $job, (array) ( $in['used'] ?? array() ) );
+				$note = trim( ( '' !== $more ? $more : (string) $job->work_note ) . ( $used ? "\nFrom CC stock: " . implode( ', ', $used ) : '' ) );
+				$off  = min( max( 0, $money( 'sales_off' ) ), $a, CC_Fleet_Stock::credit() );
+				$pay  = round( $a - $off, 2 );
+				$exp  = $a > 0 ? self::expense( $job, $a, $inv, $note, $in['file'] ?? null, $off ) : 0;
+				self::set( $job->id, array( 'invoice_due' => 0, 'final_amount' => $a, 'sales_off' => $off, 'invoice_no' => $inv, 'work_note' => $note, 'used_stock' => wp_json_encode( $used ), 'expense_id' => is_wp_error( $exp ) ? 0 : (int) $exp ), $a > 0 ? 'invoice added, R ' . number_format( $a, 2 ) . ( $off > 0 ? ', R ' . number_format( $off, 2 ) . ' taken off for stock sold' : '' ) : 'nothing to invoice' );
+				if ( $job->maint_id ) {
+					$m    = CC_Fleet_Records::get( 'maintenance', $job->maint_id );
+					$line = trim( ( $more !== (string) $job->work_note ? $more : '' ) . ( $used ? "\nFrom CC stock: " . implode( ', ', $used ) : '' ) );
+					CC_Fleet_Records::save( 'maintenance', array( 'cost' => $a, 'description' => $m->description . ( '' !== $line ? "\n" . CC_Fleet_Handover::shop_name() . ': ' . $line : '' ) ), $job->maint_id );
+				}
+				// A job the crew already closed took R 0 into the rider's case: put the real amount there now.
+				if ( 'collected' === $job->status && $job->case_id && $a > 0 ) {
+					$c = CC_Fleet_Handover::get_case( $job->case_id );
+					if ( $c && $c->liable && (float) $c->amount <= 0 ) {
+						CC_Fleet_Handover::set_case( $c->id, array( 'amount' => $a ), 'amount from the shop invoice' );
+					}
+				}
+				$q    = (float) $job->quote_amount;
+				$over = $q > 0 ? ( $a > $q ? 'Heads up: this is above the quote of R ' . number_format( $q, 2 ) . '.' : '' ) : ( $a > self::limit() ? 'Heads up: this is above the R ' . number_format( self::limit(), 0 ) . ' limit, and no quote was sent for it.' : '' );
+				CC_Fleet_Emails::wl_crew_note( ( $a > 0 ? 'Invoice in: ' : 'Nothing to invoice: ' ) . $bike, $a > 0 ? 'The invoice from ' . CC_Fleet_Handover::shop_name() . ' is in' : CC_Fleet_Handover::shop_name() . ' has nothing to invoice', array_values( array_filter( array(
+					$bike, $note,
+					$a > 0 ? 'Invoice' . ( $inv ? ' ' . $inv : '' ) . ': R ' . number_format( $a, 2 ) . ( $job->rider_pays ? ' (the rider pays: send them the payment link in the crew app)' : '' ) : '',
+					$off > 0 ? 'Taken off for stock the shop sold: R ' . number_format( $off, 2 ) . ' · to pay: R ' . number_format( $pay, 2 ) : '',
+					$over,
+				) ) ), CC_Fleet_App::url() . '#today', 'Open the crew app' );
+				return ( $a > 0 ? 'Invoice saved.' : 'Saved: nothing to invoice.' ) . ( $off > 0 ? ' R ' . number_format( $off, 2 ) . ' from your sales is taken off: Community Connect pays R ' . number_format( $pay, 2 ) . '.' : '' ) . ( is_wp_error( $exp ) ? ' (The invoice file didn’t attach: ' . $exp->get_error_message() . ' Email it to the crew.)' : '' );
 
 			case 'collected':
 				if ( 'fixed' !== $job->status || ! current_user_can( 'manage_cc_fleet' ) ) {
@@ -886,6 +954,7 @@ class CC_Fleet_Workshop {
 			'work'     => (string) $j->work_note,
 			'used'     => $j->used_stock ? (array) json_decode( $j->used_stock, true ) : array(),
 			'invoice'  => (string) $j->invoice_no,
+			'due'      => ! empty( $j->invoice_due ), // Finished without the invoice: the shop still has to add it.
 			'file'     => $e && $e->file && current_user_can( 'manage_cc_fleet' ) ? CC_Fleet_Expenses::file_url( $e ) : '',
 			'since'    => mysql2date( 'j M', $j->created_at ),
 			'updated'  => mysql2date( 'j M H:i', $j->updated_at ),
@@ -985,7 +1054,7 @@ class CC_Fleet_Workshop {
 			return is_wp_error( $res ) ? new WP_REST_Response( array( 'ok' => false, 'msg' => $res->get_error_message() ), 400 ) : new WP_REST_Response( array( 'ok' => true, 'msg' => $res ) );
 		}
 		$res   = self::act( self::get( (int) $req->get_param( 'id' ) ), sanitize_key( (string) $req->get_param( 'do' ) ), array(
-			'amount' => $req->get_param( 'amount' ), 'note' => $req->get_param( 'note' ), 'invoice' => $req->get_param( 'invoice' ), 'file' => $files['file'] ?? null,
+			'amount' => $req->get_param( 'amount' ), 'note' => $req->get_param( 'note' ), 'invoice' => $req->get_param( 'invoice' ), 'none' => $req->get_param( 'none' ), 'file' => $files['file'] ?? null,
 			'used'   => (array) $req->get_param( 'used' ), 'date' => $req->get_param( 'date' ), 'sales_off' => $req->get_param( 'sales_off' ),
 		) );
 		if ( is_wp_error( $res ) ) {

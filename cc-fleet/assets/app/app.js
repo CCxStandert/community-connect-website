@@ -110,7 +110,7 @@
     var jobs = S.shopJobs || [];
     var jobHot = function (j) { return j.status === 'quoted' || j.status === 'fixed'; };
     if (jobs.length) {
-      h += '<section class="cols"><div class="col' + (jobs.some(jobHot) ? ' pink' : '') + '">' + block('Bike shop · ' + (S.shop || 'workshop'), jobs.filter(function (j) { return j.status !== 'collected'; }).map(jobLine), 'Nothing at the shop.') +
+      h += '<section class="cols"><div class="col' + (jobs.some(jobHot) ? ' pink' : '') + '">' + block('Bike shop · ' + (S.shop || 'workshop'), jobs.filter(function (j) { return j.status !== 'collected' || j.due; }).map(jobLine), 'Nothing at the shop.') +
         '<p class="empty"><a href="' + esc(C.shopUrl) + '">Open the workshop view →</a></p></div></section>';
     }
     if (x.needs.length || x.follow.length || x.atRisk.length) {
@@ -188,7 +188,7 @@
   function jobLine(j) {
     var hot = j.status === 'quoted' || j.status === 'fixed';
     var pk = j.pickup;
-    var what = j.status === 'quoted' ? 'Quote ' + money(j.quote) + ': approve?' : j.status === 'fixed' ? (pk ? (pk.handed ? 'Handed over · waiting for ' + pk.first + ' to confirm' : pk.confirmed ? pk.first + ' says they have it · shop to confirm' : 'Ready · ' + pk.first + ' collects at the shop') : 'Ready to collect · ' + money(j.final)) : j.step + (pk ? ' · ' + pk.first + ' collects at the shop' : '');
+    var what = j.status === 'quoted' ? 'Quote ' + money(j.quote) + ': approve?' : j.status === 'fixed' ? (pk ? (pk.handed ? 'Handed over · waiting for ' + pk.first + ' to confirm' : pk.confirmed ? pk.first + ' says they have it · shop to confirm' : 'Ready · ' + pk.first + ' collects at the shop') + (j.due ? ' · invoice follows' : '') : 'Ready to collect · ' + (j.due ? 'invoice follows' : money(j.final))) : j.step + (pk ? ' · ' + pk.first + ' collects at the shop' : '') + (j.due ? ' · invoice still to come' : '');
     return '<button type="button" class="ln' + (hot ? ' hot' : '') + '" data-job="' + j.id + '"><b>' + esc(j.cc) + '</b> · ' + esc(j.model) + '<span class="sub">' + esc(what) + ' · since ' + esc(j.since) + (j.needed && j.needed.date ? ' · needed ' + esc(short(j.needed.date)) : '') + (j.ready ? ' · ' + (j.readyLate ? '<b>ready ' + esc(short(j.ready)) + ', too late</b>' : 'ready ' + esc(short(j.ready))) : '') + ' →</span></button>';
   }
   function job(id) { for (var i = 0; i < (S.shopJobs || []).length; i++) if (S.shopJobs[i].id === id) return S.shopJobs[i]; return null; }
@@ -197,6 +197,7 @@
     var h = '<p class="m">[' + esc(S.shop) + ' · job #' + j.id + ' · ' + esc(j.step) + ']</p><h2>' + esc(j.cc + ' ' + j.model) + '</h2>';
     h += '<dl class="kv"><dt class="m">Problem</dt><dd>' + esc(j.problem) + '</dd><dt class="m">Needed next</dt><dd>' + esc(j.needed.when + (j.needed.note ? ' · ' + j.needed.note : '')) + '</dd>' + (j.ready ? '<dt class="m">Ready by</dt><dd>' + esc(nice(j.ready)) + (j.readyLate ? ' · <b>after it is needed</b>' : '') + '</dd>' : '') + (j.wheels ? '<dt class="m">Wheels</dt><dd>' + esc(j.wheels) + '</dd>' : '') + (j.tyres ? '<dt class="m">Tyres</dt><dd>' + esc(j.tyres) + '</dd>' : '') +
       (j.quote ? '<dt class="m">Quote</dt><dd>' + money(j.quote) + ' · ' + esc(j.quoteNote) + '</dd>' : '') + (j.final ? '<dt class="m">Invoice</dt><dd>' + money(j.final) + (j.invoice ? ' · ' + esc(j.invoice) : '') + (j.file ? ' · <a href="' + esc(j.file) + '" target="_blank" rel="noopener">file</a>' : '') + '</dd>' : '') +
+      (j.due ? '<dt class="m">Invoice</dt><dd>Still to come: the shop adds it later. You get an email.</dd>' : '') +
       (j.work ? '<dt class="m">Done</dt><dd>' + esc(j.work).replace(/\n/g, '<br>') + '</dd>' : '') +
       (j.pickup ? '<dt class="m">Collected by</dt><dd><b>' + esc(j.pickup.name) + '</b> at the shop · ride starts ' + esc(nice(j.pickup.start)) + '<br>' + (j.pickup.handed ? 'Shop: handed over ✓' : 'Shop: not yet') + ' · ' + (j.pickup.confirmed ? 'Rider: confirmed ✓' : 'Rider: not yet') + '</dd>' : '') + '</dl>';
     if (j.photos.length) h += '<div>' + j.photos.map(function (u) { return '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="" style="width:72px;height:72px;object-fit:cover;border:1px solid #141217;border-radius:8px;margin:0 6px 6px 0"></a>'; }).join('') + '</div>';

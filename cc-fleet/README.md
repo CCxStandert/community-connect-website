@@ -56,6 +56,18 @@ Install an SMTP plugin (e.g. WP Mail SMTP) and send through a real mailbox
 - Fleet grids refresh their status pills from the API after load, so full-page caching is safe.
   Don't cache `/wp-json/cc/v1/*` (responses already send `no-store`).
 
+## 0.45.0: Finished at the bike shop, the invoice follows
+
+The bike shop can now mark a job finished without the invoice. On a job that is at the shop (or approved), the first button is **Finished: ready to collect**, with an optional line on what was done. Anyone at the shop can press it. The crew gets the usual "Ready to collect" email, with a line that the invoice follows; a rider who collects at the shop is told as before. The old one-step form is still there, one tap away, under **Finished, and add the invoice now**.
+
+A job finished this way carries **Add the invoice** as the shop's step until the invoice is in: the amount, the number, the file, CC stock used and the money to take off for parts sold, exactly as in the one-step form, or a tick for "nothing to invoice". It can be added before or after the bike is collected. A collected job with its invoice still open stays on the shop's list (own column) and on the crew's list until it is in, however long that takes. Saving the invoice books the expense and the cost on the task and emails the crew.
+
+Because the amount is not known when the button is pressed, the limit cannot be checked then. When the invoice comes in above the quote, or above the no-quote limit on a job that was never quoted, it is saved and the crew's email says so.
+
+Database version 32: one new column on the shop jobs table (`invoice_due`). Test `tests/shop-ready-test.php`.
+
+**Fix: handing over a confirmed booking.** "Handed over" was refused with "Another approved loan overlaps these dates" when the next confirmed booking started inside the free day after this one (for example one ends on the 21st, the next starts on the 22nd). The dates of a confirmed booking were settled when it was approved, so a later booking no longer stops the handover, or undoing one. Only a bike that is still out with someone else does, and that message now names the rider and the loan. Approving a new request into such a gap is refused as before. Test `tests/handover-overlap-test.php`.
+
 ## 0.44.0: Get back to a rider before saying yes
 
 A new request can now be answered with something other than yes or no. In the crew app, a request has a third button, **Offer another bike or ask first…**. It opens one sheet with two parts, used alone or together:

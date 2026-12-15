@@ -60,6 +60,8 @@
   function actOf(j) {
     var p = j.pickup;
     if (j.status === 'fixed' && p && !p.handed) return { rank: 0, mine: true, tag: 'Hand over to ' + p.first, why: (p.confirmed ? p.first + ' says they have the bike: confirm it on your side.' : p.name + ' collects it here. Press “Handed over” when they take it.') };
+    // Finished without the invoice: adding it is the shop's step, also after the bike has gone.
+    if (j.due && (j.status === 'fixed' || j.status === 'collected')) return { rank: 3.5, mine: true, tag: 'Add the invoice', why: (j.status === 'collected' ? 'The bike is finished and collected.' : 'The bike is finished.') + ' Add your invoice when you are in, so Community Connect can pay it.' };
     if (j.status === 'fixed' && p) return { rank: 5, mine: false, tag: 'Waiting for ' + p.first + ' to confirm', why: '' };
     return ACT[j.status];
   }
@@ -67,7 +69,7 @@
 
   function card(j) {
     var a = actOf(j);
-    var sub = j.status === 'approved' ? 'Go ahead · ' + money(j.quote) : j.status === 'quoted' ? 'Quote ' + money(j.quote) : j.status === 'fixed' ? (j.pickup ? pickLine(j) : 'Invoice ' + money(j.final)) : 'Since ' + j.since;
+    var sub = j.status === 'approved' ? 'Go ahead · ' + money(j.quote) : j.status === 'quoted' ? 'Quote ' + money(j.quote) : j.status === 'fixed' ? (j.pickup ? pickLine(j) + (j.due ? ' · invoice still to add' : '') : j.due ? 'Ready · invoice still to add' : 'Invoice ' + money(j.final)) : j.status === 'collected' && j.due ? 'Collected · invoice still to add' : 'Since ' + j.since;
     var cls = 'ln' + (j.status === 'approved' ? ' hot' : '') + (a && !a.mine ? ' wait' : '');
     return '<button type="button" class="' + cls + '" data-job="' + j.id + '">' +
       (a ? '<span class="tag' + (a.mine ? ' mine' : '') + '">' + esc(a.tag) + '</span>' : '') +
@@ -94,7 +96,7 @@
   }
 
   function render() {
-    var open = S.jobs.filter(function (j) { return j.status !== 'collected'; });
+    var open = S.jobs.filter(function (j) { return j.status !== 'collected' || j.due; });
     var go = S.jobs.filter(function (j) { return j.status === 'approved'; }).length;
     var h = '<header class="cx-top"><div class="cx-top__row"><span class="cx-brand"><img src="' + esc(C.logo) + '" alt="Community Connect"><small>× ' + esc(C.shop) + '</small></span><span class="m mute">' + esc(C.me) + '</span></div></header><main>';
     h += '<section class="hd"><div><p class="m" style="margin:0 0 8px">[' + open.length + ' open ' + (open.length === 1 ? 'job' : 'jobs') + ']</p><h1>Workshop</h1></div><p>' +
@@ -107,6 +109,8 @@
       h += '<div class="col' + (c[1].indexOf('approved') > -1 && go ? ' pink' : '') + '"><p class="m lab">[' + esc(c[0]) + ' · ' + list.length + ']</p><p class="mute" style="margin:-4px 0 10px;font-size:13px">' + esc(c[2]) + '</p>' +
         list.map(card).join('') + '</div>';
     });
+    var owe = S.jobs.filter(function (j) { return j.status === 'collected' && j.due; });
+    if (owe.length) h += '<div class="col"><p class="m lab">[Collected · invoice to add · ' + owe.length + ']</p><p class="mute" style="margin:-4px 0 10px;font-size:13px">Finished and gone. Add the invoice when you are in.</p>' + owe.map(card).join('') + '</div>';
     h += '</section>';
     h += calendar();
     var st = S.stock || [], sl = S.sales || {};
@@ -124,7 +128,7 @@
       h += '<section class="sec"><p class="m lab">[Sold for Community Connect]</p><p class="note' + (sl.credit > 0 ? ' wax' : '') + '" style="margin-top:0">You hold <b>' + esc(money(sl.credit)) + '</b> from sales. Take it off the next repair invoice when you mark a job fixed.' + (sl.off > 0 ? ' Already taken off: ' + esc(money(sl.off)) + '.' : '') + '</p>' +
         (sl.recent || []).map(function (r) { return '<div class="q" style="padding:8px 0"><span>' + r.qty + '× ' + esc(r.name) + (r.note ? ' <span class="m mute">' + esc(r.note) + '</span>' : '') + '</span><span class="m">' + esc(r.when) + ' · ' + esc(money(r.total)) + '</span></div>'; }).join('') + '</section>';
     }
-    var done = S.jobs.filter(function (j) { return j.status === 'collected'; });
+    var done = S.jobs.filter(function (j) { return j.status === 'collected' && !j.due; });
     if (done.length) h += '<section class="sec"><p class="m lab">[Collected · last 14 days]</p>' + done.map(card).join('') + '</section>';
     h += '</main><footer class="foot m"><a href="#" data-reload>Refresh</a><a href="' + esc(C.profile) + '">Password &amp; two-step login</a>' + (C.crew ? '<a href="' + esc(C.crewUrl) + '">Crew app</a>' : '') + '<a href="' + esc(C.logout) + '">Log out</a></footer>';
     root.innerHTML = h;
@@ -178,7 +182,8 @@
     var h = '<p class="m">[Job #' + j.id + ' · ' + esc(j.step) + ']</p><h2>' + esc(j.cc + ' ' + j.model) + '</h2>';
     if (j.img) h += '<img src="' + esc(j.img) + '" alt="" style="display:block;width:100%;max-height:200px;object-fit:cover;margin-top:10px;border:1px solid #141217;border-radius:10px">';
     h += '<dl class="kv"><dt class="m">Problem</dt><dd>' + esc(j.problem).replace(/\n/g, '<br>') + '</dd><dt class="m">Needed next</dt><dd><b>' + esc(needLine(j)) + '</b></dd>' + (canEta(j) ? '<dt class="m">Ready by</dt><dd>' + esc(readyLine(j)) + '</dd>' : '') + (j.wheels ? '<dt class="m">Wheels</dt><dd>' + esc(j.wheels) + '</dd>' : '') + (j.tyres ? '<dt class="m">Tyres</dt><dd>' + esc(j.tyres) + '</dd>' : '') +
-      (j.quote ? '<dt class="m">Quote</dt><dd>' + money(j.quote) + ' · ' + esc(j.quoteNote).replace(/\n/g, '<br>') + '</dd>' : '') + (j.final ? '<dt class="m">Invoice</dt><dd>' + money(j.final) + (j.invoice ? ' · ' + esc(j.invoice) : '') + '</dd>' : '') + '</dl>';
+      (j.quote ? '<dt class="m">Quote</dt><dd>' + money(j.quote) + ' · ' + esc(j.quoteNote).replace(/\n/g, '<br>') + '</dd>' : '') + (j.final ? '<dt class="m">Invoice</dt><dd>' + money(j.final) + (j.invoice ? ' · ' + esc(j.invoice) : '') + '</dd>' : '') +
+      (j.due ? (j.work ? '<dt class="m">Done</dt><dd>' + esc(j.work).replace(/\n/g, '<br>') + '</dd>' : '') + '<dt class="m">Invoice</dt><dd><b>Still to add</b></dd>' : '') + '</dl>';
     if (j.riders && j.riders.length) {
       h += '<p class="m" style="margin:0 0 6px">[Who rode it · ask them what happened]</p>' + j.riders.map(function (r) {
         return '<div class="q" style="padding:8px 0"><span><b>' + esc(r.name) + '</b> <span class="m mute">' + esc(r.role) + ' · ' + esc(r.dates) + '</span><br><span style="font-size:13px">' + esc(r.phone) + (r.email ? ' · ' + esc(r.email) : '') + '</span></span>' +
@@ -200,14 +205,19 @@
         '<button class="b1" type="submit">Send the quote</button><p class="m mute" style="margin:0">Up to ' + esc(money(C.limit)) + ': approved straight away.</p></form>';
     }
     if (j.status === 'approved' || j.status === 'received') {
-      h += '<form class="acts" data-form="fixed" data-id="' + j.id + '"><p class="m" style="margin:12px 0 0">[' + (j.status === 'received' ? 'Small fix? Done straight away (up to ' + esc(money(C.limit)) + ')' : 'Fixed') + ']</p>' +
+      h += '<form class="acts" data-form="ready" data-id="' + j.id + '"><p class="m" style="margin:12px 0 0">[' + (j.status === 'received' ? 'Small fix (up to ' + esc(money(C.limit)) + ')? Finished' : 'Finished') + ']</p>' +
+        '<textarea name="note" rows="2" placeholder="What was done (optional)"></textarea>' +
+        '<button class="b1" type="submit">Finished: ready to collect</button>' +
+        '<p class="m mute" style="margin:0">No invoice needed now. Anyone in the shop can press this; the invoice is added later.</p></form>';
+      h += '<details class="later"><summary class="b2" style="display:flex;align-items:center;justify-content:center;list-style:none;cursor:pointer;margin-top:10px">Finished, and add the invoice now</summary>' +
+        '<form class="acts" data-form="fixed" data-id="' + j.id + '"><p class="m" style="margin:12px 0 0">[' + (j.status === 'received' ? 'Small fix? Done straight away (up to ' + esc(money(C.limit)) + ')' : 'Fixed, with the invoice') + ']</p>' +
         stockPicker() +
         '<input type="text" name="amount" inputmode="decimal" placeholder="Your invoice: labour + your own parts (R)"' + (j.quote ? ' value="' + j.quote + '"' : '') + '>' +
         '<input type="text" name="invoice" placeholder="Invoice number">' +
         salesOff() +
         '<textarea name="note" rows="3" placeholder="What was done" required></textarea>' +
         '<label class="b2" style="cursor:pointer">Add the invoice (PDF or photo)<input type="file" name="file" accept="application/pdf,image/*" hidden></label><p class="m mute" data-file style="margin:0"></p>' +
-        '<button class="b1" type="submit">It’s fixed: ready to collect</button></form>';
+        '<button class="b1" type="submit">It’s fixed: ready to collect</button></form></details>';
     }
     if (j.status === 'quoted') h += '<p class="note">Waiting for the crew to approve the quote. You get an email.</p>';
     if (j.pickup && ['collected', 'cancelled'].indexOf(j.status) < 0) {
@@ -215,6 +225,17 @@
       if (j.status === 'fixed' && !j.pickup.handed) h += '<p class="note' + (j.pickup.confirmed ? ' wax' : '') + '">' + (j.pickup.confirmed ? '<b>' + esc(j.pickup.first) + ' says they have the bike.</b> Confirm on your side to finish.' : 'Ready. Press this when ' + esc(j.pickup.first) + ' takes the bike. They confirm on their phone too.') + '</p><div class="acts"><button class="b1" data-do="handed" data-id="' + j.id + '">Handed over to ' + esc(j.pickup.first) + '</button></div>';
       if (j.status === 'fixed' && j.pickup.handed) h += '<p class="note">Handed over. Waiting for ' + esc(j.pickup.first) + ' to confirm on their phone.</p>';
     } else if (j.status === 'fixed') h += '<p class="note">Ready. The crew collects it.</p>';
+    if (j.due && (j.status === 'fixed' || j.status === 'collected')) {
+      h += '<form class="acts" data-form="invoice" data-id="' + j.id + '"><p class="m" style="margin:14px 0 0">[Add the invoice]</p>' +
+        stockPicker() +
+        '<input type="text" name="amount" inputmode="decimal" placeholder="Your invoice: labour + your own parts (R)"' + (j.quote ? ' value="' + j.quote + '"' : '') + '>' +
+        '<input type="text" name="invoice" placeholder="Invoice number">' +
+        salesOff() +
+        '<textarea name="note" rows="3" placeholder="What was done" required>' + esc(j.work) + '</textarea>' +
+        '<label class="b2" style="cursor:pointer">Add the invoice (PDF or photo)<input type="file" name="file" accept="application/pdf,image/*" hidden></label><p class="m mute" data-file style="margin:0"></p>' +
+        '<label class="q" style="padding:8px 0"><span>Nothing to invoice for this job</span><input type="checkbox" name="none" value="1" style="width:24px;height:24px;accent-color:#141217"></label>' +
+        '<button class="b1" type="submit">Save the invoice</button></form>';
+    }
     sheet(h);
   }
 

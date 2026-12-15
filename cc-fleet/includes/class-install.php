@@ -101,6 +101,9 @@ class CC_Fleet_Install {
 			if ( $from < 30 ) {
 				CC_Fleet_Workshop::ensure_columns(); // The next rider collects at the shop: who, handed over, confirmed.
 			}
+			if ( $from < 32 ) {
+				CC_Fleet_Workshop::ensure_columns(); // Finished at the shop, the invoice follows later.
+			}
 			if ( $from < 31 ) {
 				CC_Fleet_Ask::ensure_columns(); // Getting back to a rider about a request: another bike offered, the question, the answer.
 			}
