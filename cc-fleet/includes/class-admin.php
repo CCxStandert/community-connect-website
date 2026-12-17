@@ -125,7 +125,11 @@ class CC_Fleet_Admin {
 			if ( 'waiting' === $to && ( $loan->bike_id ? CC_Fleet_Loans::is_available( $loan->bike_id, $loan->start_date, $loan->end_date, $loan->id, true ) : CC_Fleet_Loans::available_bikes( $loan->start_date, $loan->end_date, $loan->requested_size, true ) ) ) {
 				continue; // The waiting list is for bikes that are taken.
 			}
-			$url   = wp_nonce_url( admin_url( 'admin-post.php?action=cc_fleet_loan_status&id=' . $loan->id . '&to=' . $to ), 'cc_fleet_loan_status_' . $loan->id );
+			$tight = 'approved' === $to && 'requested' === $loan->status && CC_Fleet_Loans::back_to_back( $loan ); // Only the free day after a loan is in the way: one click approves it knowingly.
+			if ( $tight ) {
+				$labels['approved'] = 'Approve back to back';
+			}
+			$url   = wp_nonce_url( admin_url( 'admin-post.php?action=cc_fleet_loan_status&id=' . $loan->id . '&to=' . $to . ( $tight ? '&tight=1' : '' ) ), 'cc_fleet_loan_status_' . $loan->id );
 			$class = in_array( $to, array( 'approved', 'out', 'returned' ), true ) && ! ( 'out' === $loan->status && 'approved' === $to ) ? 'button button-primary' : 'button';
 			$attrs = 'returned' === $to && class_exists( 'CC_Fleet_Returns' ) ? CC_Fleet_Returns::button_attrs( $loan ) : ''; // Opens the return check-in.
 			$html .= sprintf( '<a class="%s" href="%s"%s>%s</a> ', $class, esc_url( $url ), $attrs, esc_html( $labels[ $to ] ?? $to ) );
@@ -473,7 +477,14 @@ class CC_Fleet_Admin {
 			}
 			if ( $loan->bike_id ) {
 				$clash = CC_Fleet_Loans::conflicts( $loan->bike_id, $loan->start_date, $loan->end_date, $loan->id, true );
+				$b2b   = array_map( 'intval', wp_list_pluck( CC_Fleet_Loans::back_to_back( $loan ), 'id' ) );
 				foreach ( $clash as $c ) {
+					if ( in_array( (int) ( $c->id ?? 0 ), $b2b, true ) ) {
+						// Not a real overlap: the days don't touch, only the free day after a loan is missing.
+						$cr = CC_Fleet_Riders::get( $c->rider_id );
+						printf( '<div class="notice notice-info inline"><p><strong>Back to back</strong> with <a href="%s">loan #%d</a> (%s, %s → %s, %s): no free day in between.%s</p></div>', esc_url( self::url( 'cc-fleet-loan', array( 'id' => $c->id ) ) ), (int) $c->id, esc_html( $cr->name ?? '?' ), esc_html( $c->start_date ), esc_html( $c->end_date ), esc_html( $c->status ), 'requested' === $loan->status ? ' Press “Approve back to back” if that works for you.' : '' );
+						continue;
+					}
 					if ( 'assigned' === $c->status ) {
 						printf( '<div class="notice notice-warning inline"><p>This bike is assigned long-term (%s). <a href="%s">Change that on the bike’s page.</a></p></div>', esc_html( $c->plan ), esc_url( get_edit_post_link( $loan->bike_id ) ) );
 						continue;
@@ -754,7 +765,7 @@ class CC_Fleet_Admin {
 			}
 		}
 		$lend = ! empty( $_REQUEST['lend'] ); // phpcs:ignore WordPress.Security.NonceVerification -- guarded above.
-		$res  = CC_Fleet_Loans::set_status( $id, sanitize_key( $_REQUEST['to'] ?? '' ), true, false, $lend ); // phpcs:ignore
+		$res  = CC_Fleet_Loans::set_status( $id, sanitize_key( $_REQUEST['to'] ?? '' ), true, false, $lend, ! empty( $_REQUEST['tight'] ) ); // phpcs:ignore
 		if ( is_wp_error( $res ) ) {
 			$msg = esc_html( $res->get_error_message() );
 			if ( 'cc_assigned' === $res->get_error_code() ) {

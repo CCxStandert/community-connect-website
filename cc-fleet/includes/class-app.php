@@ -316,6 +316,7 @@ class CC_Fleet_App {
 			'handoff'   => array( 'place' => (string) $l->handoff_place, 'time' => (string) $l->handoff_time ),
 			'pressure'  => class_exists( 'CC_Fleet_Pressure' ) && $l->bike_id ? CC_Fleet_Pressure::line_for_loan( $l ) : '',
 			'clash'     => $clash,
+			'tight'     => 'requested' === $l->status ? CC_Fleet_Loans::back_to_back_lines( $l ) : array(), // Only the free day is in the way: can be approved back to back.
 			'queue'     => $queue,
 			'asked'     => class_exists( 'CC_Fleet_Queue' ) ? CC_Fleet_Queue::asked( $l->created_at ) : '',
 			'from'      => class_exists( 'CC_Fleet_Queue' ) && $r ? CC_Fleet_Queue::label( $r ) : '',
@@ -421,7 +422,8 @@ class CC_Fleet_App {
 					return self::fail( 'Loan not found.' );
 				}
 				$to  = array( 'approve' => 'approved', 'decline' => 'declined', 'out' => 'out' )[ $do ];
-				$res = CC_Fleet_Loans::set_status( $id, $to, true );
+				$tight = 'approve' === $do && ! empty( $req->get_param( 'tight' ) ) && CC_Fleet_Loans::back_to_back( $loan ); // Approved knowingly with no free day in between.
+				$res   = CC_Fleet_Loans::set_status( $id, $to, true, false, false, (bool) $tight );
 				if ( is_wp_error( $res ) ) {
 					return self::fail( $res->get_error_message() );
 				}
@@ -429,7 +431,7 @@ class CC_Fleet_App {
 					$notes = array_filter( array_map( 'sanitize_text_field', (array) $req->get_param( 'notes' ) ) );
 					CC_Fleet_Install::log( 'loan', $id, 'handed over at base', $notes ? implode( ' · ', $notes ) : 'crew app' );
 				}
-				$msg = array( 'approve' => 'Approved.', 'decline' => 'Declined.', 'out' => 'Out: the bike is with the rider.' )[ $do ];
+				$msg = array( 'approve' => $tight ? 'Approved back to back.' : 'Approved.', 'decline' => 'Declined.', 'out' => 'Out: the bike is with the rider.' )[ $do ];
 				break;
 
 			// Getting back to the rider about a request: which bikes could be offered instead.

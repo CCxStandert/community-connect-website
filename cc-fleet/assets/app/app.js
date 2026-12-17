@@ -132,7 +132,7 @@
       }), '') + '<div style="height:18px"></div>' : '') + block('Back · check it', x.toCheck.map(function (l) { return line(l, 'Return check', true); }), 'Nothing waiting to be checked.') +
       '<div style="height:18px"></div>' + block('Due back', x.dueBack.map(function (l) { return line(l, 'Return check'); }), 'Nobody else is due back.') + '</div>';
     h += '<div class="col' + (x.reqs.length ? ' pink' : '') + '">' + block('Needs a yes', x.reqs.slice(0, 6).map(function (l) {
-      return '<button type="button" class="ln" data-loan="' + l.id + '"><b>' + esc(l.rider) + '</b> · ' + esc(bshort(l.bike)) + '<span class="sub">' + esc(span(l)) + (l.clash.length ? ' · clash' : '') + (l.swap || (l.ask && l.ask.open) ? ' · waiting for the rider' : l.ask && l.ask.reply ? ' · answered' : '') + ' →</span></button>';
+      return '<button type="button" class="ln" data-loan="' + l.id + '"><b>' + esc(l.rider) + '</b> · ' + esc(bshort(l.bike)) + '<span class="sub">' + esc(span(l)) + (l.clash.length ? (l.tight && l.tight.length ? ' · back to back' : ' · clash') : '') + (l.swap || (l.ask && l.ask.open) ? ' · waiting for the rider' : l.ask && l.ask.reply ? ' · answered' : '') + ' →</span></button>';
     }), 'No requests waiting.') + (x.reqs.length > 6 ? '<p class="empty"><a href="#reqs" data-go="reqs">All ' + x.reqs.length + ' requests →</a></p>' : '') + '</div>';
     h += '</section>';
     h += '<section class="sec"><p class="m lab">[The fleet · ' + S.bikes.length + ' bikes · ' + free + ' free · ' + outN + ' out]</p>' + tiles() + '</section>';
@@ -331,7 +331,7 @@
     var h = '<section class="hd"><div><p class="m" style="margin:0 0 8px">[' + x.reqs.length + ' waiting]</p><h1>Requests</h1></div><p>Oldest first. Tap to approve, decline, or get back to the rider first.</p></section><section class="sec" style="padding-top:0">';
     h += x.reqs.length ? x.reqs.map(function (l) {
       return '<button type="button" class="ln" data-loan="' + l.id + '"><b>' + esc(l.riderFull || l.rider) + '</b>' + flagsBadge(l) + ' · ' + esc(bname(l.bike)) + (l.size && !l.bike ? ' · size ' + esc(l.size) : '') +
-        '<span class="sub">' + esc(span(l)) + (l.race ? ' · race' : '') + (l.clash.length ? ' · <b>clashes with ' + esc(l.clash.join(', ')) + '</b>' : ' · free') + '</span>' +
+        '<span class="sub">' + esc(span(l)) + (l.race ? ' · race' : '') + (l.clash.length ? (l.tight && l.tight.length ? ' · <b>back to back: ' + esc(l.tight.join(', ')) + '</b>' : ' · <b>clashes with ' + esc(l.clash.join(', ')) + '</b>') : ' · free') + '</span>' +
         (l.queue && l.queue.length ? '<span class="qtag">' + esc(qOf(l)) + '</span>' : '') +
         (askTag(l) ? '<span class="qtag">' + esc(askTag(l)) + '</span>' : '') +
         (l.status === 'requested' && l.ask && l.ask.reply ? '<span class="sub">' + esc(l.ask.reply) + '</span>' : '') +
@@ -423,13 +423,16 @@
     if (b && b.wheels) h += '<dt class="m">Wheels</dt><dd>' + esc(b.wheels) + (b.tyres ? ' · ' + esc(b.tyres) : '') + '</dd>';
     if (l.size && !l.bike) h += '<dt class="m">Size</dt><dd>' + esc(l.size) + '</dd>';
     if (l.race) h += '<dt class="m">Race</dt><dd>Yes: race terms apply</dd>';
-    if (l.clash.length) h += '<dt class="m">Clash</dt><dd><b>' + esc(l.clash.join(', ')) + '</b></dd>';
+    var tight = l.status === 'requested' && l.tight && l.tight.length > 0; // Only the free day after a loan is in the way.
+    if (tight) h += '<dt class="m">Back to back</dt><dd><b>' + esc(l.tight.join(' · ')) + '</b><br>No free day in between.</dd>';
+    else if (l.clash.length) h += '<dt class="m">Clash</dt><dd><b>' + esc(l.clash.join(', ')) + '</b></dd>';
     h += '</dl>';
     if (l.plan) h += '<p class="note">“' + esc(l.plan) + '”</p>';
     h += '<div class="acts">';
     if (l.status === 'requested') {
-      h += '<button class="b1" data-do="approve" data-id="' + l.id + '"' + (!l.bike || l.clash.length ? ' disabled' : '') + '>Approve</button>';
+      h += '<button class="b1" data-do="approve" data-id="' + l.id + '"' + (tight ? ' data-tight="1"' : '') + (!l.bike || (l.clash.length && !tight) ? ' disabled' : '') + '>' + (tight ? 'Approve back to back' : 'Approve') + '</button>';
       if (!l.bike) h += '<p class="m mute" style="margin:0">Pick a bike for this request in the Fleet Manager first.</p>';
+      else if (tight) h += '<p class="m mute" style="margin:0">' + (l.pickup && l.pickup.mode === 'rider' && l.pickup.from ? 'As it stands, ' + esc(l.pickup.from) + ' hands the bike straight to ' + esc(l.rider) + '. Both are emailed about it.' : 'The bike has to be ready again the day after it comes back.') + '</p>';
       else if (l.clash.length) h += '<p class="m mute" style="margin:0">The bike is taken then. Change the bike or dates in the Fleet Manager, or decline.</p>';
       h += '<button class="b2" data-ask-reach="' + l.id + '">' + (l.ask ? 'Get back to ' + esc(l.rider) + ' again…' : 'Offer another bike or ask first…') + '</button>';
       h += '<button class="b2" data-ask-decline="' + l.id + '">Decline…</button>';
@@ -670,6 +673,7 @@
     if (ds.do) {
       var body = { do: ds.do, id: +ds.id };
       if (ds.what) body.what = ds.what;
+      if (ds.tight) body.tight = 1;
       if (ds.do === 'to_shop') { var tn = document.querySelector('[data-to-shop-needed]'); if (tn && tn.value.trim()) body.needed = tn.value.trim(); }
       if (ds.do === 'block') { var bd = document.querySelector('[data-block-date]'); if (!bd || !bd.value) return toast('Pick a date first.', true); body.date = bd.value; }
       if (t.hasAttribute('data-ho-go')) {

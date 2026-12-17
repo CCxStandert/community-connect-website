@@ -189,6 +189,37 @@ class CC_Fleet_Loans {
 	}
 
 	/** Friendlier error when the clash is a long-term assignment. */
+	/**
+	 * Back to back: the booked days of this loan and its neighbours do not touch, the only thing in the way
+	 * is the free day kept after each loan. The crew may approve that knowingly (set_status with $tight).
+	 * Returns the neighbouring bookings, or array() when the dates are free or really taken.
+	 */
+	public static function back_to_back( $loan ) {
+		if ( ! $loan || ! $loan->bike_id ) {
+			return array();
+		}
+		$clash = self::conflicts( $loan->bike_id, $loan->start_date, $loan->end_date, (int) $loan->id, false );
+		foreach ( $clash as $c ) {
+			if ( 'assigned' === ( $c->status ?? '' ) || ( $c->start_date <= $loan->end_date && self::effective_end( $c ) >= $loan->start_date ) ) {
+				return array(); // A long-term rider, or days that really overlap.
+			}
+		}
+		return $clash;
+	}
+
+	/** "Willem returns it Mon 21 Dec", "Joshua starts Tue 22 Dec": the neighbours of a back-to-back booking, in words. */
+	public static function back_to_back_lines( $loan, $full_names = false ) {
+		$out = array();
+		foreach ( self::back_to_back( $loan ) as $c ) {
+			$r     = CC_Fleet_Riders::get( $c->rider_id );
+			$name  = $r && $r->name ? ( $full_names ? $r->name : strtok( $r->name, ' ' ) ) : 'Another rider';
+			$out[] = $c->end_date < $loan->start_date
+				? $name . ' returns it ' . wp_date( 'D j M', strtotime( $c->end_date . ' 12:00' ) )
+				: $name . ' starts ' . wp_date( 'D j M', strtotime( $c->start_date . ' 12:00' ) );
+		}
+		return $out;
+	}
+
 	private static function clash_error( array $clash ) {
 		foreach ( $clash as $c ) {
 			if ( 'assigned' === $c->status ) {
@@ -365,7 +396,7 @@ class CC_Fleet_Loans {
 	 * Move a loan through its lifecycle. Approving re-checks clashes.
 	 * @return true|WP_Error
 	 */
-	public static function set_status( $id, $status, $notify = true, $force = false, $lend_assigned = false ) {
+	public static function set_status( $id, $status, $notify = true, $force = false, $lend_assigned = false, $tight = false ) {
 		global $wpdb;
 		$loan = self::get( $id );
 		if ( ! $loan ) {
@@ -399,6 +430,11 @@ class CC_Fleet_Loans {
 			if ( $lend_assigned ) {
 				// The crew chose to lend out a long-term bike for these dates; the assignment itself stays.
 				$clash = array_values( array_filter( $clash, function ( $c ) { return 'assigned' !== $c->status; } ) );
+			}
+			if ( $tight && $clash && 'approved' === $status && self::back_to_back( $loan ) ) {
+				// The crew approves it back to back: no free day between this loan and its neighbour, and they know.
+				CC_Fleet_Install::log( 'loan', $id, 'back to back', 'Approved with no free day in between: ' . implode( ', ', self::back_to_back_lines( $loan, true ) ) );
+				$clash = array();
 			}
 			if ( ( 'approved' === $loan->status && 'out' === $status ) || ( 'out' === $loan->status && 'approved' === $status ) ) {
 				// Handing over a confirmed booking (or undoing that): its dates were settled when it was approved, so a

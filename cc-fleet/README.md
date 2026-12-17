@@ -56,6 +56,10 @@ Install an SMTP plugin (e.g. WP Mail SMTP) and send through a real mailbox
 - Fleet grids refresh their status pills from the API after load, so full-page caching is safe.
   Don't cache `/wp-json/cc/v1/*` (responses already send `no-store`).
 
+## 0.46.0: Approve back to back
+
+A request that starts the day after the previous loan ends (or ends the day before the next one starts) used to be refused with "Another approved loan overlaps these dates", because of the free day kept after each loan; getting it approved meant changing dates with the overlap box ticked. Now the system tells the two cases apart. When the booked days really overlap, nothing changes. When only the free day is missing, the request says **Back to back** with who returns or starts when, and the approve button reads **Approve back to back**: one tap in the crew app, one click on the loan page. The rider gets the normal confirmation, and the loan's history notes that it was approved with no free day in between. No database change. Test `tests/back-to-back-test.php`.
+
 ## 0.45.0: Finished at the bike shop, the invoice follows
 
 The bike shop can now mark a job finished without the invoice. On a job that is at the shop (or approved), the first button is **Finished: ready to collect**, with an optional line on what was done. Anyone at the shop can press it. The crew gets the usual "Ready to collect" email, with a line that the invoice follows; a rider who collects at the shop is told as before. The old one-step form is still there, one tap away, under **Finished, and add the invoice now**.
