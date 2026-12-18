@@ -187,10 +187,13 @@ class CC_Fleet_Records_Admin {
 		}
 		$shop = CC_Fleet_Handover::shop_name();
 		echo '<section class="cc-card"><h2>Sold by ' . esc_html( $shop ) . '</h2>';
-		printf( '<p><strong>%s</strong> still to come off a repair invoice. Sold so far: %s · already taken off: %s.</p>', esc_html( CC_Fleet_Stock::money( CC_Fleet_Stock::credit() ) ), esc_html( CC_Fleet_Stock::money( CC_Fleet_Stock::sold_total() ) ), esc_html( CC_Fleet_Stock::money( CC_Fleet_Stock::taken_off() ) ) );
-		echo '<table class="widefat striped cc-table"><thead><tr><th>Date</th><th>Item</th><th>Qty</th><th>Each</th><th>Total</th><th>Note</th></tr></thead><tbody>';
+		$kept = CC_Fleet_Stock::kept_total();
+		printf( '<p><strong>%s</strong> still to come off a repair invoice. Sold so far: %s%s · already taken off: %s.</p>', esc_html( CC_Fleet_Stock::money( CC_Fleet_Stock::credit() ) ), esc_html( CC_Fleet_Stock::money( CC_Fleet_Stock::sold_total() ) ), $kept > 0 ? ' · the shop’s share: ' . esc_html( CC_Fleet_Stock::money( $kept ) ) : '', esc_html( CC_Fleet_Stock::money( CC_Fleet_Stock::taken_off() ) ) );
+		printf( '<p class="description">The shop keeps %s of each sale from now on. Change it under Settings.</p>', esc_html( CC_Fleet_Stock::pct( CC_Fleet_Stock::share_pct() ) ) );
+		echo '<table class="widefat striped cc-table"><thead><tr><th>Date</th><th>Item</th><th>Qty</th><th>Each</th><th>Total</th><th>Shop keeps</th><th>Ours</th><th>Note</th></tr></thead><tbody>';
 		foreach ( $sales as $s ) {
-			printf( '<tr><td>%s</td><td>%s</td><td>%d</td><td>%s</td><td>%s</td><td>%s</td></tr>', esc_html( mysql2date( 'j M Y', $s->created_at ) ), esc_html( $s->name ), (int) $s->qty, esc_html( CC_Fleet_Stock::money( $s->price ) ), esc_html( CC_Fleet_Stock::money( $s->total ) ), esc_html( $s->note ) );
+			$k = (float) ( $s->shop_keep ?? 0 );
+			printf( '<tr><td>%s</td><td>%s</td><td>%d</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>', esc_html( mysql2date( 'j M Y', $s->created_at ) ), esc_html( $s->name ), (int) $s->qty, esc_html( CC_Fleet_Stock::money( $s->price ) ), esc_html( CC_Fleet_Stock::money( $s->total ) ), $k > 0 ? esc_html( CC_Fleet_Stock::money( $k ) . ' (' . CC_Fleet_Stock::pct( $s->share_pct ) . ')' ) : '–', esc_html( CC_Fleet_Stock::money( (float) $s->total - $k ) ), esc_html( $s->note ) );
 		}
 		echo '</tbody></table></section>';
 	}

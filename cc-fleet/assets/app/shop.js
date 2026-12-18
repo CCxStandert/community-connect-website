@@ -26,7 +26,7 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-  function money(n) { return 'R ' + Number(n || 0).toLocaleString('en-ZA', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
+  function money(n) { n = Number(n || 0); return 'R ' + n.toLocaleString('en-ZA', { minimumFractionDigits: Math.round(n * 100) % 100 ? 2 : 0, maximumFractionDigits: 2 }); } // Whole rands plain, cents always with two digits.
   function api(path, form) {
     var opt = { credentials: 'same-origin', headers: { 'X-WP-Nonce': C.nonce } };
     if (form) { opt.method = 'POST'; opt.body = form; }
@@ -113,20 +113,20 @@
     if (owe.length) h += '<div class="col"><p class="m lab">[Collected · invoice to add · ' + owe.length + ']</p><p class="mute" style="margin:-4px 0 10px;font-size:13px">Finished and gone. Add the invoice when you are in.</p>' + owe.map(card).join('') + '</div>';
     h += '</section>';
     h += calendar();
-    var st = S.stock || [], sl = S.sales || {};
+    var st = S.stock || [], sl = S.sales || {}, share = +sl.share || 0; // share: percent of each sale the shop keeps.
     if (st.length) {
       var forSale = st.filter(function (i) { return i.sell; });
       h += '<section class="sec"><p class="m lab">[Community Connect spares at your shop · ' + st.length + ']</p><p class="mute" style="margin:-4px 0 10px;font-size:13px">Ours: use them on our bikes and tick them off when you mark a job fixed. Don’t put them on the invoice. Everything else (bearings, cables, your labour) is yours to invoice.' +
-        (forSale.length ? ' The ones marked <b>for sale</b> you can sell to your customers at the price shown: tap one when you have sold it.' : '') + '</p><div class="tiles">' +
+        (forSale.length ? ' The ones marked <b>for sale</b> you can sell to your customers at the price shown: that is the selling price, not your cost. Tap one when you have sold it.' + (share > 0 ? ' You keep <b>' + pct(share) + '</b> of each sale; the rest comes off your next repair invoice.' : '') : '') + '</p><div class="tiles">' +
         st.map(function (i) {
           var left = i.qty + ' left' + (i.level === 'low' ? ' · running low' : i.level === 'out' ? ' · out' : '');
           if (!i.sell) return '<div class="tile' + (i.level !== 'ok' ? ' workshop' : '') + '" style="cursor:default;min-height:84px"><span class="m">' + esc(i.category || 'Spare') + '</span><b>' + esc(i.name) + '</b><span class="st">' + left + '</span></div>';
-          return '<button type="button" class="tile' + (i.level !== 'ok' ? ' workshop' : '') + '" data-sell="' + i.id + '" style="min-height:84px"><span class="m">' + esc(i.category || 'Spare') + ' · for sale</span><b>' + esc(i.name) + '</b><span class="m">' + esc(money(i.price)) + ' each · ' + (i.can > 0 ? 'you can sell ' + i.can : 'none to sell right now') + '</span><span class="st">' + left + '</span></button>';
+          return '<button type="button" class="tile' + (i.level !== 'ok' ? ' workshop' : '') + '" data-sell="' + i.id + '" style="min-height:84px"><span class="m">' + esc(i.category || 'Spare') + ' · for sale</span><b>' + esc(i.name) + '</b><span class="m">' + 'Sell for ' + esc(money(i.price)) + (share > 0 ? ' · you keep ' + esc(money(i.price * share / 100)) : '') + ' · ' + (i.can > 0 ? 'you can sell ' + i.can : 'none to sell right now') + '</span><span class="st">' + left + '</span></button>';
         }).join('') + '</div></section>';
     }
     if (sl.sold > 0) {
-      h += '<section class="sec"><p class="m lab">[Sold for Community Connect]</p><p class="note' + (sl.credit > 0 ? ' wax' : '') + '" style="margin-top:0">You hold <b>' + esc(money(sl.credit)) + '</b> from sales. Take it off the next repair invoice when you mark a job fixed.' + (sl.off > 0 ? ' Already taken off: ' + esc(money(sl.off)) + '.' : '') + '</p>' +
-        (sl.recent || []).map(function (r) { return '<div class="q" style="padding:8px 0"><span>' + r.qty + '× ' + esc(r.name) + (r.note ? ' <span class="m mute">' + esc(r.note) + '</span>' : '') + '</span><span class="m">' + esc(r.when) + ' · ' + esc(money(r.total)) + '</span></div>'; }).join('') + '</section>';
+      h += '<section class="sec"><p class="m lab">[Sold for Community Connect]</p><p class="note' + (sl.credit > 0 ? ' wax' : '') + '" style="margin-top:0">You hold <b>' + esc(money(sl.credit)) + '</b> from sales. Take it off the next repair invoice when you mark a job fixed.' + (sl.kept > 0 ? ' Your share so far: ' + esc(money(sl.kept)) + ', already left out of that.' : '') + (sl.off > 0 ? ' Already taken off: ' + esc(money(sl.off)) + '.' : '') + '</p>' +
+        (sl.recent || []).map(function (r) { return '<div class="q" style="padding:8px 0"><span>' + r.qty + '× ' + esc(r.name) + (r.note ? ' <span class="m mute">' + esc(r.note) + '</span>' : '') + '</span><span class="m">' + esc(r.when) + ' · ' + esc(money(r.total)) + (r.keep > 0 ? ' · you keep ' + esc(money(r.keep)) : '') + '</span></div>'; }).join('') + '</section>';
     }
     var done = S.jobs.filter(function (j) { return j.status === 'collected' && !j.due; });
     if (done.length) h += '<section class="sec"><p class="m lab">[Collected · last 14 days]</p>' + done.map(card).join('') + '</section>';
@@ -262,16 +262,18 @@
 
   /* The shop sold something from our stock on its shelf. */
   function item(id) { for (var i = 0; i < (S.stock || []).length; i++) if (S.stock[i].id === id) return S.stock[i]; return null; }
+  function pct(p) { return (Math.round(p * 100) / 100) + '%'; }
   function sellSheet(id) {
     var i = item(id); if (!i) return;
+    var share = +(S.sales || {}).share || 0;
     var h = '<p class="m">[Community Connect stock · for sale]</p><h2>' + esc(i.name) + '</h2>' +
-      '<dl class="kv"><dt class="m">Price</dt><dd><b>' + esc(money(i.price)) + '</b> each</dd><dt class="m">On your shelf</dt><dd>' + i.qty + (i.keep ? ' · ' + i.keep + ' stay for our bikes' : '') + '</dd><dt class="m">You can sell</dt><dd><b>' + i.can + '</b></dd></dl>';
+      '<dl class="kv"><dt class="m">Sell for</dt><dd><b>' + esc(money(i.price)) + '</b> each, to your customer</dd>' + (share > 0 ? '<dt class="m">Your share</dt><dd><b>' + esc(money(i.price * share / 100)) + '</b> each (' + pct(share) + ')</dd>' : '') + '<dt class="m">On your shelf</dt><dd>' + i.qty + (i.keep ? ' · ' + i.keep + ' stay for our bikes' : '') + '</dd><dt class="m">You can sell</dt><dd><b>' + i.can + '</b></dd></dl>';
     if (i.can < 1) return sheet(h + '<p class="note">None to sell right now: what is left stays for our bikes.</p>');
     h += '<form class="acts" data-form="sold" data-id="0"><input type="hidden" name="item" value="' + i.id + '"><p class="m" style="margin:0">[Sold]</p>' +
       '<label class="q" style="padding:8px 0;border-top:0"><span>How many</span><input type="number" name="qty" min="1" max="' + i.can + '" value="1" inputmode="numeric" required style="width:84px;margin:0;text-align:center"></label>' +
       '<label class="q" style="padding:8px 0"><span>Price each (R)</span><input type="text" name="price" inputmode="decimal" value="' + i.price + '" required style="width:110px;margin:0;text-align:center"></label>' +
       '<input type="text" name="note" maxlength="120" placeholder="Note (optional)">' +
-      '<button class="b1" type="submit">Save the sale</button><p class="m mute" style="margin:0">The money stays with you for now: it comes off the next repair invoice.</p></form>';
+      '<button class="b1" type="submit">Save the sale</button><p class="m mute" style="margin:0">' + (share > 0 ? 'You keep ' + pct(share) + ' of what you sell it for. The rest stays with you for now and comes off the next repair invoice.' : 'The money stays with you for now: it comes off the next repair invoice.') + '</p></form>';
     sheet(h);
   }
 

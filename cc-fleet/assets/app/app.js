@@ -285,7 +285,7 @@
     var h = '<section class="hd"><div><p class="m" style="margin:0 0 8px">[' + st.length + (st.length === 1 ? ' item' : ' items') + (low ? ' · ' + low + ' low' : '') + ']</p><h1>Stock</h1></div><p>What we own, at the base and at ' + esc(shop) + '. Tap an item to book it out on a bike, move it or recount it.</p></section>';
     if (!st.length) return h + '<section class="sec" style="padding-top:0"><p class="mute">No stock yet. Add items in the Fleet Manager under Stock.</p></section>';
     if (sl.sold > 0) {
-      h += '<section class="sec" style="padding-top:0"><p class="m lab">[Sold by ' + esc(shop) + ']</p><p class="note' + (sl.credit > 0 ? ' wax' : '') + '" style="margin-top:0"><b>' + esc(money(sl.credit)) + '</b> to come off the next repair invoice. Sold so far: ' + esc(money(sl.sold)) + ' · already taken off: ' + esc(money(sl.off)) + '.</p>' +
+      h += '<section class="sec" style="padding-top:0"><p class="m lab">[Sold by ' + esc(shop) + ']</p><p class="note' + (sl.credit > 0 ? ' wax' : '') + '" style="margin-top:0"><b>' + esc(money(sl.credit)) + '</b> to come off the next repair invoice. Sold so far: ' + esc(money(sl.sold)) + (sl.kept > 0 ? ' · the shop’s share: ' + esc(money(sl.kept)) : '') + ' · already taken off: ' + esc(money(sl.off)) + '.' + (sl.share > 0 ? ' The shop keeps ' + (Math.round(sl.share * 100) / 100) + '% of each sale.' : '') + '</p>' +
         (sl.recent || []).slice(0, 5).map(function (r) { return '<div class="q" style="padding:8px 0"><span>' + r.qty + '× ' + esc(r.name) + (r.note ? ' <span class="m mute">' + esc(r.note) + '</span>' : '') + '</span><span class="m">' + esc(r.when) + ' · ' + esc(money(r.total)) + '</span></div>'; }).join('') + '</section>';
     }
     var cats = [], by = {};

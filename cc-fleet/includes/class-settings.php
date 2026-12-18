@@ -36,6 +36,7 @@ class CC_Fleet_Settings {
 			'shop_phone'           => '021 461 5634',
 			'shop_hours'           => 'Mon–Fri 9:00–17:00, Sat 9:30–13:00',
 			'shop_quote_limit'     => 450,     // Rand: bike shop quotes up to this are approved straight away.
+			'shop_sale_share'      => 0,       // Percent of each stock sale the bike shop keeps; the rest comes off its next repair invoice.
 			'eur_zar'              => '18.89', // Rand per euro: turns our cost (in euro) into a selling price for stock the shop may sell.
 			'stock_markup'         => 30,      // Percent on top of our cost for stock the bike shop may sell.
 			'require_two_step'     => 1,       // Crew + bike shop need the Two Factor plugin's second step (when it's installed).

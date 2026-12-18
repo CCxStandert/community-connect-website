@@ -9,7 +9,9 @@ defined( 'ABSPATH' ) || exit;
  * bike shop, and recounts; the bike shop sells the items we put up for sale.
  *
  * What the shop sells is not paid out: it builds up as a credit, and the shop takes it off a repair
- * invoice when it marks a job fixed (CC_Fleet_Workshop, "fixed").
+ * invoice when it marks a job fixed (CC_Fleet_Workshop, "fixed"). The shop keeps a share of each sale
+ * (setting "shop_sale_share", a percentage); the share is fixed on the sale when it is saved, so a later
+ * change of the percentage leaves earlier sales as they were.
  */
 class CC_Fleet_Stock {
 
@@ -26,6 +28,8 @@ class CC_Fleet_Stock {
 			qty int(11) NOT NULL DEFAULT 0,
 			price decimal(10,2) NOT NULL DEFAULT 0,
 			total decimal(10,2) NOT NULL DEFAULT 0,
+			share_pct decimal(5,2) NOT NULL DEFAULT 0,
+			shop_keep decimal(10,2) NOT NULL DEFAULT 0,
 			note varchar(190) NOT NULL DEFAULT '',
 			user_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			created_at datetime NOT NULL,
@@ -51,12 +55,20 @@ class CC_Fleet_Stock {
 				'market'    => "varchar(190) NOT NULL DEFAULT ''",
 			),
 			CC_Fleet_Workshop::table() => array( 'sales_off' => 'decimal(10,2) NOT NULL DEFAULT 0' ),
+			self::sales_table()        => array( 'share_pct' => 'decimal(5,2) NOT NULL DEFAULT 0', 'shop_keep' => 'decimal(10,2) NOT NULL DEFAULT 0' ),
 		);
 		$quiet = $wpdb->suppress_errors( true );
 		foreach ( $need as $table => $cols ) {
 			$have = (array) $wpdb->get_col( "SHOW COLUMNS FROM `$table`", 0 ); // phpcs:ignore
 			foreach ( $cols as $col => $def ) {
-				if ( $have && ! in_array( $col, $have, true ) ) {
+				$missing = $have ? ! in_array( $col, $have, true ) : false;
+				if ( ! $have ) {
+					// A database that does not answer SHOW COLUMNS: ask for the column itself.
+					$wpdb->last_error = '';
+					$wpdb->query( "SELECT `$col` FROM `$table` LIMIT 1" ); // phpcs:ignore
+					$missing = '' !== (string) $wpdb->last_error;
+				}
+				if ( $missing ) {
 					$wpdb->query( "ALTER TABLE `$table` ADD COLUMN `$col` $def" ); // phpcs:ignore
 				}
 			}
@@ -131,9 +143,23 @@ class CC_Fleet_Stock {
 		return (float) $wpdb->get_var( 'SELECT COALESCE(SUM(sales_off),0) FROM ' . CC_Fleet_Workshop::table() . " WHERE status <> 'cancelled'" );
 	}
 
-	/** What the shop has sold for us and not yet taken off a repair invoice. */
+	/** The share of each sale the bike shop keeps, in percent (0 = none). */
+	public static function share_pct() {
+		return round( min( 90, max( 0, (float) CC_Fleet_Settings::get( 'shop_sale_share' ) ) ), 2 );
+	}
+
+	/** What the shop has kept as its share so far. 0 on a site where the column is not there yet. */
+	public static function kept_total() {
+		global $wpdb;
+		$quiet = $wpdb->suppress_errors( true );
+		$kept  = (float) $wpdb->get_var( 'SELECT COALESCE(SUM(shop_keep),0) FROM ' . self::sales_table() );
+		$wpdb->suppress_errors( $quiet );
+		return $kept;
+	}
+
+	/** What the shop has sold for us, less its share, and not yet taken off a repair invoice. */
 	public static function credit() {
-		return max( 0, round( self::sold_total() - self::taken_off(), 2 ) );
+		return max( 0, round( self::sold_total() - self::kept_total() - self::taken_off(), 2 ) );
 	}
 
 	/** The numbers both apps show about sales. */
@@ -142,8 +168,10 @@ class CC_Fleet_Stock {
 			'credit' => self::credit(),
 			'sold'   => self::sold_total(),
 			'off'    => self::taken_off(),
+			'share'  => self::share_pct(),  // Percent of each new sale the shop keeps.
+			'kept'   => self::kept_total(), // What it has kept so far.
 			'recent' => array_map( function ( $s ) {
-				return array( 'id' => (int) $s->id, 'name' => $s->name, 'qty' => (int) $s->qty, 'price' => (float) $s->price, 'total' => (float) $s->total, 'note' => (string) $s->note, 'when' => mysql2date( 'j M', $s->created_at ) );
+				return array( 'id' => (int) $s->id, 'name' => $s->name, 'qty' => (int) $s->qty, 'price' => (float) $s->price, 'total' => (float) $s->total, 'keep' => (float) ( $s->shop_keep ?? 0 ), 'note' => (string) $s->note, 'when' => mysql2date( 'j M', $s->created_at ) );
 			}, self::sales( 12 ) ),
 		);
 	}
@@ -175,22 +203,43 @@ class CC_Fleet_Stock {
 		}
 		$before = CC_Fleet_Records::stock_level( $item );
 		$note   = sanitize_text_field( (string) $note );
-		$wpdb->insert( self::sales_table(), array(
-			'stock_id' => (int) $item->id, 'name' => $item->name, 'qty' => $qty, 'price' => $price, 'total' => round( $qty * $price, 2 ),
+		$total = round( $qty * $price, 2 );
+		$pct   = self::share_pct();
+		$keep  = round( $total * $pct / 100, 2 ); // The shop's share of this sale.
+		$row   = array(
+			'stock_id' => (int) $item->id, 'name' => $item->name, 'qty' => $qty, 'price' => $price, 'total' => $total,
 			'note' => mb_substr( $note, 0, 190 ), 'user_id' => get_current_user_id(), 'created_at' => current_time( 'mysql' ),
-		) );
+		);
+		$quiet = $wpdb->suppress_errors( true );
+		$saved = $wpdb->insert( self::sales_table(), $row + array( 'share_pct' => $pct, 'shop_keep' => $keep ) );
+		$wpdb->suppress_errors( $quiet );
+		if ( ! $saved ) {
+			// The share columns are not there (an upgrade that did not finish): never lose the sale over that.
+			self::ensure_columns();
+			if ( ! $wpdb->insert( self::sales_table(), $row + array( 'share_pct' => $pct, 'shop_keep' => $keep ) ) ) {
+				$keep = 0;
+				$pct  = 0;
+				$wpdb->insert( self::sales_table(), $row );
+			}
+		}
 		CC_Fleet_Records::adjust_stock( $item->id, -$qty, 'sold by ' . CC_Fleet_Handover::shop_name() . ' at ' . self::money( $price ) . ' each', 'shop' );
 		$left  = CC_Fleet_Records::get( 'stock', $item->id );
 		$lines = array_filter( array(
 			$qty . '× ' . $item->name,
-			self::money( $price ) . ' each · ' . self::money( $qty * $price ) . ' in total' . ( abs( $price - $set ) >= 0.01 ? ' (our price is ' . self::money( $set ) . ')' : '' ),
+			self::money( $price ) . ' each · ' . self::money( $total ) . ' in total' . ( abs( $price - $set ) >= 0.01 ? ' (our price is ' . self::money( $set ) . ')' : '' ),
+			$keep > 0 ? 'The shop keeps ' . self::pct( $pct ) . ': ' . self::money( $keep ) . ' · ' . self::money( $total - $keep ) . ' is ours' : '',
 			$note ? 'Note from the shop: ' . $note : '',
 			'Left at the shop: ' . CC_Fleet_Records::at_shop( $left ) . ( (int) $left->sale_keep ? ' · ' . (int) $left->sale_keep . ' kept for our bikes' : '' ) . ' · at the base: ' . CC_Fleet_Records::at_base( $left ),
 			'The shop now holds ' . self::money( self::credit() ) . ' from sales. It comes off the next repair invoice.',
 		) );
 		CC_Fleet_Emails::wl_crew_note( 'Sold: ' . $qty . '× ' . $item->name . ' · ' . self::money( $qty * $price ), CC_Fleet_Handover::shop_name() . ' sold from our stock', array_values( $lines ), admin_url( 'admin.php?page=cc-fleet-stock' ), 'Open the stock' );
 		self::warn_if_low( $before, $left );
-		return 'Saved: ' . $qty . '× ' . $item->name . ' sold for ' . self::money( $qty * $price ) . '. You now hold ' . self::money( self::credit() ) . ' for Community Connect: take it off the next repair invoice.';
+		return 'Saved: ' . $qty . '× ' . $item->name . ' sold for ' . self::money( $total ) . '.' . ( $keep > 0 ? ' Your share: ' . self::money( $keep ) . ' (' . self::pct( $pct ) . ').' : '' ) . ' You now hold ' . self::money( self::credit() ) . ' for Community Connect: take it off the next repair invoice.';
+	}
+
+	/** 15 → "15%", 12.5 → "12.5%". */
+	public static function pct( $p ) {
+		return rtrim( rtrim( number_format( (float) $p, 2, '.', '' ), '0' ), '.' ) . '%';
 	}
 
 	/** One mail to the crew when an item drops from "good" to low or out. */

@@ -56,6 +56,14 @@ Install an SMTP plugin (e.g. WP Mail SMTP) and send through a real mailbox
 - Fleet grids refresh their status pills from the API after load, so full-page caching is safe.
   Don't cache `/wp-json/cc/v1/*` (responses already send `no-store`).
 
+## 0.47.0: The bike shop's share of stock sales
+
+The price on a for-sale item is the selling price to the shop's customer, and until now the whole amount counted as credit for Community Connect. The shop can now keep a share. A new setting, **Bike shop: its share of each stock sale (%)**, says how much (0 by default, so nothing changes until it is set). On each sale the share is worked out from what the item was actually sold for and saved with the sale, so changing the percentage later leaves earlier sales as they were. Only the rest counts as credit and comes off the next repair invoice.
+
+The workshop screen now says "Sell for R 500 · you keep R 125" on each item, explains that the price is the selling price and not the shop's cost, and shows the share on the sell sheet, in the saved message and in the list of sales. The crew's "Sold" email, the crew app and the sales list under Stock show the shop's share and what is ours.
+
+Database version 33: two new columns on the stock sales table (`share_pct`, `shop_keep`). Test `tests/stock-share-test.php`.
+
 ## 0.46.0: Approve back to back
 
 A request that starts the day after the previous loan ends (or ends the day before the next one starts) used to be refused with "Another approved loan overlaps these dates", because of the free day kept after each loan; getting it approved meant changing dates with the overlap box ticked. Now the system tells the two cases apart. When the booked days really overlap, nothing changes. When only the free day is missing, the request says **Back to back** with who returns or starts when, and the approve button reads **Approve back to back**: one tap in the crew app, one click on the loan page. The rider gets the normal confirmation, and the loan's history notes that it was approved with no free day in between. No database change. Test `tests/back-to-back-test.php`.

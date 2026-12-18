@@ -971,6 +971,7 @@ class CC_Fleet_Admin {
 			'shop_phone'           => array( 'Bike shop phone', 'text', '' ),
 			'shop_hours'           => array( 'Bike shop hours', 'text', 'e.g. Mon–Fri 8:00–17:00, Sat 8:30–12:00' ),
 			'shop_quote_limit'     => array( 'Bike shop: approve quotes up to (R)', 'number', 'Quotes above this wait for a yes from the crew in the crew app.' ),
+			'shop_sale_share'      => array( 'Bike shop: its share of each stock sale (%)', 'number', 'What the shop keeps when it sells from our stock, as a percentage of the selling price. The rest comes off its next repair invoice. Applies to sales from now on; earlier sales stay as they were. 0 = the shop keeps nothing.' ),
 			'eur_zar'              => array( 'Stock: rand per euro', 'text', 'Turns our cost in euro into a rand price for stock the bike shop may sell, e.g. 18.89.' ),
 			'stock_markup'         => array( 'Stock: markup on our cost (%)', 'number', 'An item for sale with no price of its own gets our cost plus this, rounded up to the next R 5. We use 30.' ),
 			'require_two_step'     => array( 'Two-step login for crew and bike shop', 'checkbox', 'With the Two Factor plugin installed, the crew app and the workshop stay locked until the person has set up an authenticator app.' ),
